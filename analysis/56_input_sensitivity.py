@@ -15,7 +15,7 @@ Run from the project root with ``config.RUN_INPUT_SENSITIVITY = True``:
     ``input_sensitivity_<state>.csv`` and ``input_sensitivity_labels_<state>.csv`` in
     ``data/results/tables``.
 
-Inputs changed one at a time (reading of the sources in ``docs/metodo.md``): the 2018
+Inputs changed one at a time: the 2018
 tariff of Rocky Mountain Power (all its charges in dollars, plus or minus 10 percent),
 the state sales tax on energy (plus or minus one point), the formula of the HEAT
 payment (its amounts, plus or minus 30 percent), the electric credit of low income

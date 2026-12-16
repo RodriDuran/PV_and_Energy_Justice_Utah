@@ -49,7 +49,7 @@ CLIMATE_EXPONENT_HEATING_GAP = 0.647
 # Exponents of the cooling gap for the tracts colder and warmer than the station of
 # the dwelling (rows cooling_gap, exponent_colder and exponent_warmer of the same
 # file). The rule of adoption applied to the error of the weighted total change out
-# of the sample (decision of 2026-12-06) adopts two exponents for the cooling gap; the
+# of the sample adopts two exponents for the cooling gap; the
 # first criterion (error of each dwelling) kept the line.
 CLIMATE_EXPONENT_COOLING_GAP = (2.539, 1.163)
 
@@ -589,7 +589,7 @@ LOAD_AID_SCENARIO = "observed"
 # ``utdws2021_heat_manual`` of ``references.bib``), and in the baseline
 # year, when the manual lets a household that pays all of its energy directly choose,
 # the larger of its bill and the table; "bill" uses the modeled bill of each household,
-# the reading of the study before 2026-12-14. Households with the heating fuel or the
+# the earlier reading of the study. Households with the heating fuel or the
 # electricity included in the rent ("broad") or only the heating fuel ("strict") use
 # the table. The baseline year takes the table of the cycle 2019-2020, the oldest copy
 # of the tables that was found, and the expected year the one in force.
@@ -693,7 +693,7 @@ TARIFF_DATE = "2026-11-18"
 # the level of use beyond the climate (the last year with sales and climate).
 # ``EXPECTED_HEATING_RESPONSE_SCALE`` is the response of the heating to the degree days
 # that the measured gas sales show over the one of the model: elasticity 1.01 over 1.28
-# (``docs/metodo.md``, evaluation against the measured totals); the cooling keeps the
+# (evaluation against the measured totals); the cooling keeps the
 # response of the model. Downloads are in ``DOWNLOAD_PRISM_YEARS``: the daily mean
 # temperature of PRISM of each year (365 files, about 1 GB and one hour per year).
 EXPECTED_YEAR = 2026
@@ -726,24 +726,24 @@ RESPONSE_SENSITIVITY = [
 # residential customer in each year of ``GAS_LEVEL_YEARS`` (the years with customers
 # after the baseline year; the mean is the level and the spread between years is
 # reported) over the baseline year, after the climate. The slope is the measured
-# change of the gas per household for 1000 heating degree days (``docs/metodo.md``,
-# evaluation against the measured totals) and the heating value converts cubic feet
-# to kWh (the implicit one of the Energy Information Administration totals of 2018).
+# change of the gas per household for 1000 heating degree days (evaluation against
+# the measured totals) and the heating value converts cubic feet to kWh (the
+# implicit one of the Energy Information Administration totals of 2018).
 GAS_LEVEL_YEARS = [2016, 2017, 2019, 2020, 2021, 2022, 2023, 2024]
 # Bill of the dwellings in the expected year (12_energy_cost.py, section G), with the
 # tariffs of TARIFF_DATE: a few minutes. Off by default.
 RUN_EXPECTED_COST = False
 # Benefit, neutral or cost label of each tract (32_tract_labels.py): resamples of the
 # dwellings of the tract, seed, and the share of resamples needed for a benefit or a
-# cost label (decision of the author, 2026-12-06).
+# cost label.
 LABEL_DRAWS = 100
 LABEL_SEED = 20261207
 LABEL_THRESHOLD = 0.9
-# Realization rate of the modeled saving behind the label (decision of the author,
-# 2026-12-10): one line, the 51 percent of Illinois (christensen2023_wedge, 9,800
-# homes). The label says whether the household still gains when only that share of
-# the modeled saving is achieved. Other rates (38 percent in Michigan,
-# fowlie2018_wap; 58 to 91 percent in other programs) are sensitivities, not cuts.
+# Realization rate of the modeled saving behind the label: one line, the 51 percent of
+# Illinois (christensen2023_wedge, 9,800 homes). The label says whether the household
+# still gains when only that share of the modeled saving is achieved. Other rates
+# (38 percent in Michigan, fowlie2018_wap; 58 to 91 percent in other programs) are
+# sensitivities, not cuts.
 LABEL_REALIZATION = 0.51
 # Maps of the balance, the share of households that gain and the bill saving by tract
 # (48_label_maps.py): one figure of three maps per technology, year and case, about a
@@ -784,7 +784,7 @@ AC_SEER = {2018: 13.0, 2023: 14.0, 2026: 14.0}
 # temperature is at or above the switchover temperature. The gas company requires a
 # switchover setpoint of 40 degrees Fahrenheit or lower to pay its rebate; the highest
 # allowed setting is used (the least use of the heat pump, so the lowest saving that
-# still qualifies), by decision of the author of 2026-12-13 (conservative measure).
+# still qualifies) (conservative measure).
 DUAL_FUEL_SWITCHOVER_F = 40.0
 
 # Emissions avoided by each scenario (52_avoided_emissions.py): the change of the
@@ -805,7 +805,7 @@ GWP_CH4 = 29.8
 GWP_N2O = 273.0
 
 # Access to credit by tract (37_credit_access.py): draws of the approval of the loan and
-# seed (decision of the author, 2026-12-08: the approval of each dwelling is drawn with
+# seed (the approval of each dwelling is drawn with
 # the denial rate of its class of income and the effect of its tract).
 CREDIT_DRAWS = 100
 CREDIT_SEED = 20261208
@@ -827,7 +827,7 @@ CLIMATE_YEARS = sorted({PV_YEAR, *EXPECTED_WINDOW})
 # takes about 3 minutes and writes a table of about 3 MB.
 RUN_TERRITORY_SHARES = False
 
-# Central reading of the envelope improvement (decision of the author, 2026-12-08):
+# Central reading of the envelope improvement:
 # the high level of cost of the database and the saving multiplied by the realization
 # rate of the programs of weatherization (51 percent in Illinois,
 # christensen2023_wedge; 38 percent in Michigan, fowlie2018_wap; the range is 38 to

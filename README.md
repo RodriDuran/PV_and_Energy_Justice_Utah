@@ -80,8 +80,8 @@ tests/           pytest tests on small synthetic samples; no Internet needed
 | `download` | Download of the raw data sources |
 
 Analysis scripts, to be run from the project root in numerical order (the docstring of
-each script says what it needs, which flag enables it and what it writes; the
-dependencies and times are in the method report):
+each script says what it needs, which flag enables it, its approximate time and what it
+writes):
 
 | Scripts | Output |
 | --- | --- |
@@ -97,13 +97,12 @@ dependencies and times are in the method report):
 | `37`, `38` | Access to credit by tract; results by tenure |
 | `39` | Recognition: non-energy deprivation |
 | `41`, `42` | Sensitivity to the loan terms; sensitivity of the assumptions |
-| `43` to `46` | Every version of every dwelling at the current and the normative thermostat; saving of the bill of each measure with the exact tariff; panels that feed the dwelling with the envelope and the heat pump; energy load of the tracts after each scenario and relief (`archive_models.py` lists the model files with their checksums) |
+| `43` to `46` | Every version of every dwelling at the current and the normative thermostat; saving of the bill of each measure with the exact tariff; panels that feed the dwelling with the envelope and the heat pump; energy load of the tracts after each scenario and relief |
 | `47`, `48` | Balance of the panels combined with a measure; maps of the labels |
 | `49`, `50` | Common scale of the relief; income-based indicators after each scenario |
 | `51`, `52` | Recommended measure by tract; avoided emissions |
 | `53` to `55` | Size of the air conditioner; rural repair loan; federal home energy rebates |
 | `56`, `57` | Sensitivity to inputs that are not verified; HEAT aid recomputed after each measure |
-| `60_deposit.py` | Inventory of the files to deposit in a repository such as Zenodo |
 
 ## Installation
 

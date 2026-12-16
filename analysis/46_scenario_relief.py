@@ -8,9 +8,8 @@ For every scenario, variant and year the households are scored again with the bi
 the thermal comfort that the scenario leaves them (the scoring rule of
 ``19_energy_load.py``: cost against 6 percent of the income and thermal comfort, with
 the same thresholds) and the value of the tract is computed with the same rule. The
-relief of a tract is the value before minus the value after (decision of the author of
-2026-12-03); it is not normalized here: the common scale of all the scenarios is chosen
-with the results at hand.
+relief of a tract is the value before minus the value after; it is not normalized
+here: the common scale of all the scenarios is chosen with the results at hand.
 
 Scenarios: ``envelope``, ``heat_pump``, ``dual_fuel`` (a heat pump added to the gas or
 propane furnace, which stays as the backup of the cold hours; only the dwellings with

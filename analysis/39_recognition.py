@@ -4,10 +4,10 @@ Run from the project root: ``python analysis/39_recognition.py``. It needs the t
 the American Community Survey 2020-2024 by tract (``config.DOWNLOAD_ACS``) and the load
 of the tracts (``19_energy_load.py``, for the list of tracts). It takes a minute.
 
-Section A. The six variables of the component of non-energy deprivation (plan of
-2026-12-08, component 1), each one a proportion over the universe of its own table
-with its margin of error (cells checked against the labels of the Census interface on
-2026-12-08): unemployment (unemployed over civilian labor force, B23025), no high school
+Section A. The six variables of the component of non-energy deprivation (first
+component of the study), each one a proportion over the universe of its own table
+with its margin of error (cells checked against the labels of the Census interface):
+unemployment (unemployed over civilian labor force, B23025), no high school
 (population of 25 or more without a diploma, B15003), disability (B18101), older
 householders living alone over the nonfamily households (B11010), single mothers with
 children under 18 over the families (B11003) and crowding (more than one person per
@@ -15,7 +15,7 @@ room, B25014). Writes ``recognition_variables_<state>.csv`` (one row per tract a
 variable).
 
 Section B. The score of each tract, mean of the percentile ranks of its variables, in
-two variants that are still to be decided by the author: with the six variables, and
+two variants: with the six variables, and
 without the older persons living alone, which correlates with the others in the opposite
 direction in Utah. Each score is repeated ``config.RECOGNITION_DRAWS`` times with the
 proportions redrawn within their margins of error. Writes

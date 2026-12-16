@@ -25,7 +25,7 @@ the fixed credits of the aid before the measure:
 ``bill``
     The burden is the bill of the household over its income, so the payment falls by
     the factor times 10 dollars for each point of burden that the saving removes (the
-    reading of the study before 2026-12-14, the contrast between the policy and the
+    earlier reading with the modeled bill, which contrasts the policy with the
     household).
 
 Writes ``heat_after_measure_<state>.csv`` (relief of each tract with the aid before

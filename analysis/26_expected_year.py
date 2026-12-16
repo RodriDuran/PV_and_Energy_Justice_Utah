@@ -22,7 +22,7 @@ in ``data/interim``. A company that does not report sales in the level year (sev
 small municipal companies in Utah) and the dwellings without a company take the
 factor of the state: the mean of the companies weighted by their customers of the
 baseline year. The natural gas has no sales by company; its level is the one of the
-state (``docs/metodo.md``).
+state.
 
 Section C. Monthly energy of every dwelling in the expected year: heating and cooling
 with the climate multiplier of its tract (expected climate), then the electricity with

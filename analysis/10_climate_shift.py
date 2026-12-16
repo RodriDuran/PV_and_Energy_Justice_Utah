@@ -28,8 +28,8 @@ Section C. Amplitude of the correction. For each of the energy used today and th
 of heating and of cooling, the exponent of the factor of the line that best reproduces
 the simulated change (``utah_ejpi.climate_response``): one exponent (M1) or one for the
 colder and one for the warmer years (M2), compared with the factor as it is (M0)
-leaving one county out at a time. The rule of adoption was fixed before fitting
-(``docs/metodo.md``): M1 if its error out of the sample, added over the shifts of -4,
+leaving one county out at a time. The rule of adoption was fixed before fitting:
+M1 if its error out of the sample, added over the shifts of -4,
 -2, +2 and +4 degrees, is at least 20 % lower than that of M0 and not higher at
 -2, +2 and +4; M2 instead of M1 only if it lowers the error another 10 %; otherwise M0.
 The shifts of -6 and -8 degrees are not fitted: they are an extrapolation that is

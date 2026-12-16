@@ -1,4 +1,4 @@
-"""Sensitivity of the assumptions of the implementer that the author reviewed.
+"""Sensitivity of the assumptions made in the entry cost and the balance.
 
 Run from the project root: ``python analysis/42_assumption_sensitivity.py``. It needs
 the outputs of ``29_entry_balance.py``, ``28_entry_cost.py``, ``36_combined_balance.py``

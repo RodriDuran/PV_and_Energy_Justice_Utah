@@ -4,7 +4,7 @@ Run from the project root: ``python analysis/38_tenure_report.py``. It needs the
 outputs of ``37_credit_access.py`` (the denial rates of the loans) and of the scripts
 that one reads. It takes about ten minutes.
 
-Decision of the author (2026-12-06): the renters are not discounted in the results of
+The renters are not discounted in the results of
 each improvement, they are reported apart, because the instruments of the transition
 are designed for owners. For the heat pump, the envelope, the rooftop panels and the
 heat pump with the envelope together, in 2018 and 2026, the same measures as in

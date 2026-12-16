@@ -101,7 +101,7 @@ def test_gas_company_rows_condition_on_gas_heat(rebates):
 
 
 def test_every_policy_read_in_2026_has_its_rows(rebates):
-    """The programs read on 2026-12-13 are loaded for the years of their documents."""
+    """The programs read are loaded for the years of their documents."""
     need = {
         ("gas_company", "heat_pump_dual_fuel", 2026),
         ("rocky_mountain_power", "heat_pump_dual_fuel", 2026),
@@ -125,7 +125,7 @@ def test_per_ton_rows_are_the_ones_of_garkane(rebates):
 
 
 def test_dual_fuel_amounts_use_the_lowest_published_value(rebates):
-    """With an uncertain amount the lowest one is used (decision of 2026-12-13)."""
+    """With an uncertain amount the lowest one is used."""
     rmp = rebates[
         (rebates["provider"] == "rocky_mountain_power")
         & (rebates["measure"] == "heat_pump_dual_fuel")

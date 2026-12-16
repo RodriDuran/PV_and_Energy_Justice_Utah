@@ -19,7 +19,7 @@ Utah for the panels has its own limit, the tax of Utah. What the tax absorbs is
 shared among the parts in proportion to their credit. Years without a pool of tax
 (2026) use the credit of the rules of the year in full.
 
-Realization of the saving (decision of the author, 2026-12-10): the rates of the
+Realization of the saving: the rates of the
 weatherization programs (100, 51 and 38 percent) apply to the saving of the measure
 only; the saving of the panels is always taken whole, because no observed rate exists
 for them. The label is given for each of the three cost levels over the three price
