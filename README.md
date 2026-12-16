@@ -15,9 +15,12 @@ each function.
 > more than it uses today, and the electricity of a heat pump that would supply it), the
 > cost of the energy and the energy burden of the households, rooftop solar potential,
 > the entry cost, yearly balance and benefit/neutral/cost label of heat pumps, envelope
-> improvements, panels and heat pump with envelope together, and access to credit by
-> tract. The recognition and procedural dimensions and the justice index are not yet
-> implemented. No license has been chosen yet.
+> improvements, panels and heat pump with envelope together, access to credit by
+> tract, the relief of the energy load under eight improvement scenarios, the
+> recommended measure by tract, avoided emissions, the effect of the aid and rebate
+> policies, and the sensitivity and validation of these results. The distributive
+> dimension of justice is closed; the recognition dimension is under exploration and
+> the procedural dimension and the justice index are not yet implemented.
 
 ## What it estimates
 
@@ -38,6 +41,16 @@ For each 2020 census tract (key `GEOID`, 11 characters):
 5. **Uncertainty.** Every quantity comes as a set of simulations that resample the
    donor dwellings, with the error of transferring a dwelling from another place
    estimated from a test on a known population.
+6. **Cost and energy load.** Bill of each household with the tariff of its utility,
+   net of the aid it receives, and an energy load that combines the cost burden
+   and the thermal comfort that is not met (an Alkire-Foster count of the
+   households in energy deprivation, smoothed for small tracts).
+7. **Scenarios and relief.** Eight improvement scenarios (envelope, heat pump, dual
+   fuel, heat pump with envelope, and rooftop panels alone or with each of them), each
+   with the current use of the thermostat and with the normative one. The relief of a
+   tract is the load today minus the load after the scenario. Also the entry cost,
+   yearly balance, avoided emissions, the measure that suits each tract and the
+   effect of the aid and rebate policies.
 
 ## Layout
 
@@ -62,6 +75,7 @@ tests/           pytest tests on small synthetic samples; no Internet needed
 | `rooftop_pv` | Rooftop panel potential and generation by dwelling |
 | `expected_year`, `climate_response` | Expected year 2026 and response of the energy to the climate |
 | `investment_cost`, `hpxml_combine`, `tract_label`, `credit_access` | Entry cost of the improvements, heat pump with envelope in one home file, benefit/neutral/cost label, access to credit |
+| `emissions`, `cooling_access`, `sensitivity`, `spatial` | Emission factors, electricity of an air conditioner for dwellings without cooling, comparison of a run with a reference run, spatial autocorrelation (Moran) |
 | `validation`, `utils` | Comparisons with independent data; shared helpers |
 | `download` | Download of the raw data sources |
 
@@ -84,6 +98,12 @@ dependencies and times are in the method report):
 | `39` | Recognition: non-energy deprivation |
 | `41`, `42` | Sensitivity to the loan terms; sensitivity of the assumptions |
 | `43` to `46` | Every version of every dwelling at the current and the normative thermostat; saving of the bill of each measure with the exact tariff; panels that feed the dwelling with the envelope and the heat pump; energy load of the tracts after each scenario and relief (`archive_models.py` lists the model files with their checksums) |
+| `47`, `48` | Balance of the panels combined with a measure; maps of the labels |
+| `49`, `50` | Common scale of the relief; income-based indicators after each scenario |
+| `51`, `52` | Recommended measure by tract; avoided emissions |
+| `53` to `55` | Size of the air conditioner; rural repair loan; federal home energy rebates |
+| `56`, `57` | Sensitivity to inputs that are not verified; HEAT aid recomputed after each measure |
+| `60_deposit.py` | Inventory of the files to deposit in a repository such as Zenodo |
 
 ## Installation
 
@@ -142,5 +162,9 @@ de Energía) a los conteos de vivienda del Censo. Calcula la energía que se usa
 la que haría falta para mantener 18 a 26 °C cuando hay alguien en casa, la brecha
 entre ambas, la electricidad de una bomba de calor y la incertidumbre de cada
 cifra. Se corre para Utah y se diseña para cualquier estado. Es el primer bloque de
-un estudio de transición energética justa; pobreza energética, energía solar en
-techos e índice de justicia aún no están implementados.
+un estudio de transición energética justa. Además calcula el costo de la energía y
+la carga energética de los hogares, el potencial de paneles solares en techos, el
+costo de entrada y el balance anual de ocho escenarios de mejora, el alivio de la
+carga, la medida recomendada por tract y las emisiones evitadas. La dimensión
+distributiva de la justicia está cerrada; las dimensiones de reconocimiento y
+procedimental y el índice de justicia aún no están implementados.
