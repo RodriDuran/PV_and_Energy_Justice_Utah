@@ -752,14 +752,6 @@ RUN_LABEL_MAPS = False
 # Coordinate system of the maps: NAD83 UTM zone 12N keeps Utah upright. Valid for Utah;
 # choose the zone (or the State Plane system) of another state.
 MAP_CRS = 26912
-# Inventory and copy of the files to deposit in a repository such as Zenodo
-# (60_deposit.py): per record, the list of files with their SHA-256 sums, the list of
-# columns, and a copy of the small records into DEPOSIT_DIR (inside data/, which the Git
-# repository ignores); a few minutes. The copy of the intermediate files adds about
-# 4 GB and is off by default. Off by default.
-RUN_DEPOSIT = False
-DEPOSIT_DIR = ROOT / "data" / "deposit"
-DEPOSIT_COPY_INTERMEDIATE = False
 # Income-based indicators of the households after each scenario
 # (50_scenario_income_indicators.py): share over 6 and 10 percent of the income, poor
 # after energy and low income among the counted; about as long as 46_scenario_relief.py
@@ -861,11 +853,6 @@ SCENARIO_SAVINGS_BUILDINGS = None
 # of dwellings (None: all).
 RUN_SCENARIO_PV = False
 SCENARIO_PV_BUILDINGS = None
-
-# Folder where archive_models.py writes the zip file of the models and series of the
-# simulations (a folder outside the project and outside the home folder of the user,
-# for example another disk). None: only the manifest with the checksums is written.
-MODELS_ARCHIVE_DIR = None
 
 # Variant of the saving that the balances, labels, credit access and tenure report take
 # (29, 32, 33, 36, 37, 38, 41; the saving of 44_scenario_savings.py with the exact
