@@ -37,21 +37,21 @@ Time. The series of ResStock have a value every 15 minutes stamped at the end of
 the interval (the first one is 00:15 of January 1, 2018 and the last one 00:00 of
 January 1, 2019). The four values of an hour are added (energy) or averaged
 (temperature), and the hour is labeled with its start. The time zone of the
-stamps is not stated in the data dictionary (NO VERIFICADO); comparing the
+stamps is not stated in the data dictionary; comparing the
 outdoor temperature of the series with the weather file of the same county, the
 series run 2 hours ahead of the local standard time of the weather file all year
 (no daylight saving), which is consistent with United States Eastern Standard Time
 (UTC-5) for Utah (UTC-7). The shift is a property of the time zone of the county,
 so it is estimated for every county by :func:`county_clock_shifts` (0 to 3 hours in
 the contiguous states if the series are in Eastern Standard Time everywhere, which
-was checked only in Utah, NO VERIFICADO elsewhere) and passed to the functions that
+was checked only in Utah) and passed to the functions that
 read the series. The year is cyclic (the first hours of the files are the last of
 the local year), so each series is rotated by its shift and the profiles are in
 local standard time of the state (without daylight saving), without a zone in the
 timestamps.
 
 The columns of indoor and outdoor temperature are not described in the data
-dictionary of ResStock (NO VERIFICADO); their meaning is taken from their names.
+dictionary of ResStock; their meaning is taken from their names.
 """
 
 from __future__ import annotations
@@ -192,7 +192,7 @@ def hourly_components(names: Sequence[str]) -> list[str]:
         dwellings already have, and excluding the totals, which are the sum of
         the end uses and are derived when needed), the loads in kBtu, and the
         indoor and outdoor temperatures, and the schedule of occupants (fraction of
-        the occupants at home; NO VERIFICADO, not in the data dictionary).
+        the occupants at home; not in the data dictionary).
         Intensities, emissions and the other schedules are left out.
 
     Raises

@@ -1,6 +1,6 @@
 docs/
 archive/
-data/
+/data/
 analysis/output/
 .Rproj.user/
 .Rhistory

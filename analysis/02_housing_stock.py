@@ -15,6 +15,13 @@ daily files and the ResStock weather files.
 Section C. Modeled dwellings that stand for each type of dwelling in each tract,
 and the dwellings of each tract by type (``tract_type_weights_ut.csv``,
 ``tract_type_donors_ut.csv``, ``fallback_shares_ut.csv``).
+
+Section D. Tables of the baseline year (5-year survey 2014-2018, downloaded with
+``DOWNLOAD_ACS_BASELINE``) moved from the 2010 tracts to the 2020 tracts with the
+official block relationship, weighting by the occupied dwellings of the 2020
+blocks (``acs5_<year>_tracts2020/<table>_tract_ut.csv`` and the crosswalk
+``tract_crosswalk_2010_2020_ut.csv``). Only tables of counts are moved; medians
+are left out.
 """
 
 import logging
@@ -69,14 +76,8 @@ def section_b_climate() -> None:
         raise FileNotFoundError(
             f"Expected 365 daily PRISM files in data/raw/climate, found {len(files)}."
         )
-    tiger = (
-        raw
-        / "geography"
-        / f"tiger_2020_tract_{STATE}"
-        / f"tl_2020_{STATE_FIPS}_tract.shp"
-    )
-    tracts = climate.build_degree_day_table(
-        files, climate.tract_points(tiger), "tract", heat, cool
+    tracts = climate.build_household_degree_day_table(
+        files, climate_fit.tract_household_points(), "tract", heat, cool
     )
 
     # One weather station per ResStock county: the point of the file that
@@ -167,6 +168,7 @@ def section_c_type_weights() -> None:
     validate_table(donors, "tract_type_donors")
     weights.to_csv(out / f"tract_type_weights_{STATE}.csv", index=False)
     donors.to_csv(out / f"tract_type_donors_{STATE}.csv", index=False)
+    (out / f"stock_method_{STATE}.txt").write_text("base\n", encoding="utf-8")
     summary = housing_stock.fallback_shares(weights)
     summary.to_csv(out / f"fallback_shares_{STATE}.csv", index=False)
     total = weights["weight"].sum()
@@ -176,8 +178,56 @@ def section_c_type_weights() -> None:
     )
 
 
+#: Tables of the survey that are medians and cannot be allocated between tracts.
+BASELINE_NOT_COUNTS = ("B01002", "B25088")
+
+
+def section_d_baseline_tables() -> None:
+    """Move the baseline-year survey tables to the 2020 tracts."""
+    raw = config.RAW
+    crosswalk = geography.build_tract_crosswalk(
+        geography.read_block_housing(
+            raw / "census_2020" / f"H3_dhc2020_block_{STATE}.csv"
+        ),
+        geography.read_block_relationship(
+            raw
+            / "geography"
+            / "relationship_blocks_2010_2020"
+            / f"tab2010_tab2020_st{STATE_FIPS}_{STATE}.txt"
+        ),
+        STATE_FIPS,
+    )
+    config.INTERIM.mkdir(parents=True, exist_ok=True)
+    crosswalk.to_csv(
+        config.INTERIM / f"tract_crosswalk_2010_2020_{STATE}.csv", index=False
+    )
+    source = raw / "acs" / f"acs5_{config.ACS_BASELINE_YEAR}"
+    target = config.INTERIM / f"acs5_{config.ACS_BASELINE_YEAR}_tracts2020"
+    target.mkdir(parents=True, exist_ok=True)
+    one_to_one = (crosswalk["share"] > 0.999).sum()
+    logging.info(
+        "%d 2010 tracts, %d 2020 tracts, %d pairs; %d 2010 tracts go whole to one",
+        crosswalk["GEOID_TRACT_10"].nunique(),
+        crosswalk["GEOID_TRACT_20"].nunique(),
+        len(crosswalk),
+        one_to_one,
+    )
+    for path in sorted(source.glob(f"*_tract_{STATE}.csv")):
+        table = path.name.split("_")[0]
+        if table in BASELINE_NOT_COUNTS:
+            continue
+        long = pd.read_csv(path, dtype={"GEOID": str})
+        moved = geography.move_counts_to_2020_tracts(long, crosswalk)
+        moved.to_csv(target / path.name, index=False)
+        before = pd.to_numeric(long["estimate"], errors="coerce").sum()
+        after = moved["estimate"].sum()
+        if before > 0 and abs(after / before - 1) > 1e-6:
+            logging.info("%s: total %.0f moves to %.0f", table, before, after)
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     section_a_tract_puma_share()
     section_b_climate()
     section_c_type_weights()
+    section_d_baseline_tables()

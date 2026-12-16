@@ -11,10 +11,12 @@ from utah_ejpi.climate import (
     build_degree_day_table,
     compare_degree_days,
     degree_days,
+    monthly_degree_days,
     prism_daily_at_points,
     puma_degree_days,
     rank_pumas_by_climate,
     resstock_weather_degree_days,
+    weighted_group_mean,
 )
 from utah_ejpi.utils import validate_table
 
@@ -210,3 +212,33 @@ def test_tract_points_fall_inside_irregular_tracts(tmp_path):
     point = geopandas.points_from_xy(out["lon"], out["lat"])[0]
     assert shape.contains(point)
     assert out["id"].tolist() == ["49001000100"]
+
+
+def test_monthly_degree_days_splits_by_month():
+    hdd, cdd = monthly_degree_days(
+        [[10.0, 30.0], [20.0, 30.0], [10.0, 20.0]], [1, 1, 3], 18.0, 24.0
+    )
+    assert hdd[0].tolist() == [8.0, 0.0]
+    assert hdd[2].tolist() == [8.0, 0.0]
+    assert cdd[0].tolist() == [0.0, 12.0]
+    assert hdd[1].tolist() == [0.0, 0.0]
+
+
+def test_monthly_degree_days_needs_one_month_per_day():
+    with pytest.raises(ValueError):
+        monthly_degree_days([[1.0], [2.0]], [1], 18.0, 24.0)
+
+
+def test_weighted_group_mean_weights_and_groups():
+    labels, means = weighted_group_mean(
+        [[1.0, 10.0], [3.0, 30.0], [10.0, 0.0]], ["a", "a", "b"], [1.0, 3.0, 2.0]
+    )
+    assert labels.tolist() == ["a", "b"]
+    assert means.tolist() == [[2.5, 25.0], [10.0, 0.0]]
+
+
+def test_weighted_group_mean_rejects_bad_input():
+    with pytest.raises(ValueError, match="same length"):
+        weighted_group_mean([[1.0]], ["a", "b"], [1.0])
+    with pytest.raises(ValueError, match="positive"):
+        weighted_group_mean([[1.0]], ["a"], [0.0])

@@ -1,0 +1,4 @@
+year,data_year,module_power_w,module_efficiency,module_area_m2,band_share,source,evidence_url
+2018,2018,315.0,0.193,1.63,0.644,"Berkeley Lab Tracking the Sun public file (28 July 2026 release): national residential host-owned roof systems, band of 7 percent around the median module power; program analysis/27_installation_costs.py section B",https://emp.lbl.gov/tracking-the-sun
+2023,2023,400.0,0.208,1.92,0.699,"Berkeley Lab Tracking the Sun public file (28 July 2026 release): national residential host-owned roof systems, band of 7 percent around the median module power; program analysis/27_installation_costs.py section B",https://emp.lbl.gov/tracking-the-sun
+2026,2025,405.0,0.213,1.9,0.754,"Berkeley Lab Tracking the Sun public file (28 July 2026 release): national residential host-owned roof systems, band of 7 percent around the median module power; program analysis/27_installation_costs.py section B",https://emp.lbl.gov/tracking-the-sun

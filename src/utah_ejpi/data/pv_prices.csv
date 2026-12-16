@@ -1,0 +1,10 @@
+year,level,usd_per_watt,source,evidence_url
+2018,low,2.81,Utah first quartile 3.24 of the records of the Utah Office of Energy Development in the Berkeley Lab Tracking the Sun file times the national cash to loan ratio of 2019 (0.868),https://emp.lbl.gov/tracking-the-sun/
+2018,central,3.23,Utah median 3.72 of the records of the Utah Office of Energy Development in the Berkeley Lab Tracking the Sun file times the national cash to loan ratio of 2019 (0.868),https://emp.lbl.gov/tracking-the-sun/
+2018,high,3.85,Utah third quartile 4.43 of the records of the Utah Office of Energy Development in the Berkeley Lab Tracking the Sun file times the national cash to loan ratio of 2019 (0.868),https://emp.lbl.gov/tracking-the-sun/
+2023,low,3.06,Utah first quartile 3.72 of the Berkeley Lab Tracking the Sun file times the national cash to loan ratio of 2023 (0.822),https://emp.lbl.gov/tracking-the-sun/
+2023,central,4.35,Utah median 5.29 of the Berkeley Lab Tracking the Sun file times the national cash to loan ratio of 2023 (0.822),https://emp.lbl.gov/tracking-the-sun/
+2023,high,6.14,Utah third quartile 7.47 of the Berkeley Lab Tracking the Sun file times the national cash to loan ratio of 2023 (0.822),https://emp.lbl.gov/tracking-the-sun/
+2026,low,2.33,Estimate: EnergySage median quote for Utah in 2026 (cash quotes before incentives; company data),https://www.energysage.com/local-data/solar-panel-cost/ut/
+2026,central,3.70,Estimate: national cash median of systems installed in 2025 (3.03; Berkeley Lab Tracking the Sun file) times the ratio of Utah to national loan prices of 2023 (5.29 over 4.33),https://emp.lbl.gov/tracking-the-sun/
+2026,high,4.35,Estimate: Utah cash equivalent median of 2023 kept for 2026 (Berkeley Lab Tracking the Sun file),https://emp.lbl.gov/tracking-the-sun/

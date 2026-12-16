@@ -11,6 +11,7 @@ from utah_ejpi.utils import (
     CONTRACTS,
     TableContract,
     coefficient_of_variation,
+    confidence_class,
     cv_quality,
     interval_coverage,
     moe_proportion,
@@ -159,3 +160,20 @@ def test_levels_and_interval_order_checks():
     )
     with pytest.raises(ValueError, match="heating_kbtu_lo <= heating_kbtu"):
         validate_table(energy, "tract_type_energy")
+
+
+def test_confidence_class_orders_low_over_medium_over_high():
+    t = pd.DataFrame({"cv": [0.02, 0.07, 0.30, 0.30], "rural": [0.0, 0.8, 0.1, 0.9]})
+    out = confidence_class(t, {"cv": 0.20}, {"cv": 0.05, "rural": 0.5})
+    assert out.tolist() == ["high", "medium", "low", "low"]
+    assert out.dtype.ordered
+
+
+def test_confidence_class_missing_value_does_not_downgrade():
+    t = pd.DataFrame({"cv": [np.nan, 0.30]})
+    assert confidence_class(t, {"cv": 0.20}, {}).tolist() == ["high", "low"]
+
+
+def test_confidence_class_rejects_unknown_column():
+    with pytest.raises(KeyError):
+        confidence_class(pd.DataFrame({"a": [1.0]}), {"b": 1.0}, {})

@@ -26,7 +26,67 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-__all__ = ["cop_curve", "electricity_from_useful", "fan_electricity_by_mode"]
+__all__ = [
+    "cop_curve",
+    "dual_fuel_series",
+    "electricity_from_useful",
+    "fan_electricity_by_mode",
+]
+
+
+def dual_fuel_series(
+    base: pd.DataFrame,
+    heat_pump: pd.DataFrame,
+    switchover_c: float,
+    outdoor: str = "t_out",
+) -> pd.DataFrame:
+    """Hourly series of a home that adds a heat pump and keeps its furnace.
+
+    A dual fuel system runs the heat pump while the outdoor temperature is at or above
+    the switchover temperature and the furnace of the home below it. In every hour the
+    energy of the whole home is the one of the simulation with the heat pump when the
+    outdoor temperature is at or above the switchover and the one of the simulation
+    without it otherwise, column by column, so the cooling of the warm hours is the
+    one of the heat pump. The hours are taken as independent: the storage of heat in
+    the building between a cold and a warm hour and the cycling around the switchover
+    temperature are not modeled.
+
+    Parameters
+    ----------
+    base, heat_pump : pandas.DataFrame
+        Hourly series of the same home, simulated without and with the heat pump (same
+        index and columns of energy).
+    switchover_c : float
+        Switchover temperature, in degrees Celsius, in the units of ``outdoor``.
+    outdoor : str
+        Column of the outdoor temperature of ``base``.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Copy of ``base`` whose columns that are also in ``heat_pump`` follow the rule
+        above.
+
+    Examples
+    --------
+    >>> base = pd.DataFrame({"t_out": [-5.0, 10.0], "g_heat": [10.0, 4.0],
+    ...     "e_heat": [0.0, 0.0]})
+    >>> hp = pd.DataFrame({"t_out": [-5.0, 10.0], "g_heat": [0.0, 0.0],
+    ...     "e_heat": [6.0, 1.5]})
+    >>> dual_fuel_series(base, hp, 4.0)["g_heat"].tolist()
+    [10.0, 0.0]
+    >>> dual_fuel_series(base, hp, 4.0)["e_heat"].tolist()
+    [0.0, 1.5]
+    """
+    warm = (base[outdoor] >= switchover_c).to_numpy()
+    out = base.copy()
+    for column in base.columns:
+        if column == outdoor or column not in heat_pump.columns:
+            continue
+        out[column] = np.where(
+            warm, heat_pump[column].to_numpy(), base[column].to_numpy()
+        )
+    return out
 
 
 def fan_electricity_by_mode(

@@ -1,0 +1,54 @@
+year,jurisdiction,parameter,status,value,source,evidence_url
+2018,federal,standard_deduction,joint,24000,IRS Revenue Procedure 2018-18 (Internal Revenue Bulletin 2018-10),https://www.irs.gov/pub/irs-irbs/irb18-10.pdf
+2018,federal,standard_deduction,hoh,18000,IRS Revenue Procedure 2018-18 (Internal Revenue Bulletin 2018-10),https://www.irs.gov/pub/irs-irbs/irb18-10.pdf
+2018,federal,standard_deduction,single,12000,IRS Revenue Procedure 2018-18 (Internal Revenue Bulletin 2018-10),https://www.irs.gov/pub/irs-irbs/irb18-10.pdf
+2018,federal,aged_deduction_married,,1300,IRS Revenue Procedure 2018-18 (Internal Revenue Bulletin 2018-10),https://www.irs.gov/pub/irs-irbs/irb18-10.pdf
+2018,federal,aged_deduction_unmarried,,1600,IRS Revenue Procedure 2018-18 (Internal Revenue Bulletin 2018-10),https://www.irs.gov/pub/irs-irbs/irb18-10.pdf
+2023,federal,standard_deduction,joint,27700,IRS Revenue Procedure 2022-38,https://www.irs.gov/pub/irs-drop/rp-22-38.pdf
+2023,federal,standard_deduction,hoh,20800,IRS Revenue Procedure 2022-38,https://www.irs.gov/pub/irs-drop/rp-22-38.pdf
+2023,federal,standard_deduction,single,13850,IRS Revenue Procedure 2022-38,https://www.irs.gov/pub/irs-drop/rp-22-38.pdf
+2023,federal,aged_deduction_married,,1500,IRS Revenue Procedure 2022-38,https://www.irs.gov/pub/irs-drop/rp-22-38.pdf
+2023,federal,aged_deduction_unmarried,,1850,IRS Revenue Procedure 2022-38,https://www.irs.gov/pub/irs-drop/rp-22-38.pdf
+2026,federal,standard_deduction,joint,32200,IRS Revenue Procedure 2025-32,https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
+2026,federal,standard_deduction,hoh,24150,IRS Revenue Procedure 2025-32,https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
+2026,federal,standard_deduction,single,16100,IRS Revenue Procedure 2025-32,https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
+2026,federal,aged_deduction_married,,1650,IRS Revenue Procedure 2025-32,https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
+2026,federal,aged_deduction_unmarried,,2050,IRS Revenue Procedure 2025-32,https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
+2018,federal,child_tax_credit_per_child,,2000,"IRS Publication 972 (2018), Child Tax Credit",https://www.irs.gov/pub/irs-prior/p972--2018.pdf
+2018,federal,other_dependent_credit,,500,"IRS Publication 972 (2018), Child Tax Credit",https://www.irs.gov/pub/irs-prior/p972--2018.pdf
+2018,federal,child_credit_phaseout_start,joint,400000,"IRS Publication 972 (2018), Child Tax Credit",https://www.irs.gov/pub/irs-prior/p972--2018.pdf
+2018,federal,child_credit_phaseout_start,other,200000,"IRS Publication 972 (2018), Child Tax Credit",https://www.irs.gov/pub/irs-prior/p972--2018.pdf
+2023,federal,child_tax_credit_per_child,,2000,IRS Instructions for Schedule 8812 (2023),https://www.irs.gov/pub/irs-prior/i1040s8--2023.pdf
+2023,federal,other_dependent_credit,,500,IRS Instructions for Schedule 8812 (2023),https://www.irs.gov/pub/irs-prior/i1040s8--2023.pdf
+2023,federal,child_credit_phaseout_start,joint,400000,IRS Instructions for Schedule 8812 (2023),https://www.irs.gov/pub/irs-prior/i1040s8--2023.pdf
+2023,federal,child_credit_phaseout_start,other,200000,IRS Instructions for Schedule 8812 (2023),https://www.irs.gov/pub/irs-prior/i1040s8--2023.pdf
+2026,federal,child_tax_credit_per_child,,2200,IRS Revenue Procedure 2025-32,https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
+2026,federal,other_dependent_credit,,500,IRS Revenue Procedure 2025-32,https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
+2026,federal,child_credit_phaseout_start,joint,400000,IRS Revenue Procedure 2025-32,https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
+2026,federal,child_credit_phaseout_start,other,200000,IRS Revenue Procedure 2025-32,https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
+2018,federal,social_security_base,joint,32000,"IRS Publication 915 (2018), Social Security and equivalent railroad retirement benefits",https://www.irs.gov/pub/irs-prior/p915--2018.pdf
+2018,federal,social_security_base,other,25000,"IRS Publication 915 (2018), Social Security and equivalent railroad retirement benefits",https://www.irs.gov/pub/irs-prior/p915--2018.pdf
+2018,federal,social_security_adjusted_base,joint,44000,"IRS Publication 915 (2018), Social Security and equivalent railroad retirement benefits",https://www.irs.gov/pub/irs-prior/p915--2018.pdf
+2018,federal,social_security_adjusted_base,other,34000,"IRS Publication 915 (2018), Social Security and equivalent railroad retirement benefits",https://www.irs.gov/pub/irs-prior/p915--2018.pdf
+2023,federal,social_security_base,joint,32000,"IRS Publication 915 (2018), Social Security and equivalent railroad retirement benefits",https://www.irs.gov/pub/irs-prior/p915--2018.pdf
+2023,federal,social_security_base,other,25000,"IRS Publication 915 (2018), Social Security and equivalent railroad retirement benefits",https://www.irs.gov/pub/irs-prior/p915--2018.pdf
+2023,federal,social_security_adjusted_base,joint,44000,"IRS Publication 915 (2018), Social Security and equivalent railroad retirement benefits",https://www.irs.gov/pub/irs-prior/p915--2018.pdf
+2023,federal,social_security_adjusted_base,other,34000,"IRS Publication 915 (2018), Social Security and equivalent railroad retirement benefits",https://www.irs.gov/pub/irs-prior/p915--2018.pdf
+2026,federal,social_security_base,joint,32000,"IRS Publication 915 (2018), Social Security and equivalent railroad retirement benefits",https://www.irs.gov/pub/irs-prior/p915--2018.pdf
+2026,federal,social_security_base,other,25000,"IRS Publication 915 (2018), Social Security and equivalent railroad retirement benefits",https://www.irs.gov/pub/irs-prior/p915--2018.pdf
+2026,federal,social_security_adjusted_base,joint,44000,"IRS Publication 915 (2018), Social Security and equivalent railroad retirement benefits",https://www.irs.gov/pub/irs-prior/p915--2018.pdf
+2026,federal,social_security_adjusted_base,other,34000,"IRS Publication 915 (2018), Social Security and equivalent railroad retirement benefits",https://www.irs.gov/pub/irs-prior/p915--2018.pdf
+2018,utah,income_tax_rate,,0.0495,"Utah State Tax Commission, form TC-40 (2018)",https://taxsim.nber.org/historical_state_tax_forms/UT/2018/tc-40.pdf
+2018,utah,personal_exemption_per_dependent,,565,"Utah State Tax Commission, form TC-40 (2018)",https://taxsim.nber.org/historical_state_tax_forms/UT/2018/tc-40.pdf
+2018,utah,credit_rate_on_deductions,,0.06,"Utah State Tax Commission, form TC-40 (2018)",https://taxsim.nber.org/historical_state_tax_forms/UT/2018/tc-40.pdf
+2018,utah,credit_phaseout_rate,,0.013,"Utah State Tax Commission, form TC-40 (2018)",https://taxsim.nber.org/historical_state_tax_forms/UT/2018/tc-40.pdf
+2018,utah,credit_phaseout_start,joint,28512,"Utah State Tax Commission, form TC-40 (2018)",https://taxsim.nber.org/historical_state_tax_forms/UT/2018/tc-40.pdf
+2018,utah,credit_phaseout_start,hoh,21384,"Utah State Tax Commission, form TC-40 (2018)",https://taxsim.nber.org/historical_state_tax_forms/UT/2018/tc-40.pdf
+2018,utah,credit_phaseout_start,single,14256,"Utah State Tax Commission, form TC-40 (2018)",https://taxsim.nber.org/historical_state_tax_forms/UT/2018/tc-40.pdf
+2023,utah,income_tax_rate,,0.0465,"Utah State Tax Commission, form TC-40 (2023)",https://taxsim.nber.org/historical_state_tax_forms/UT/2023/tc-40.pdf
+2023,utah,personal_exemption_per_dependent,,1941,"Utah State Tax Commission, form TC-40 (2023)",https://taxsim.nber.org/historical_state_tax_forms/UT/2023/tc-40.pdf
+2023,utah,credit_rate_on_deductions,,0.06,"Utah State Tax Commission, form TC-40 (2023)",https://taxsim.nber.org/historical_state_tax_forms/UT/2023/tc-40.pdf
+2023,utah,credit_phaseout_rate,,0.013,"Utah State Tax Commission, form TC-40 (2023)",https://taxsim.nber.org/historical_state_tax_forms/UT/2023/tc-40.pdf
+2023,utah,credit_phaseout_start,joint,33484,"Utah State Tax Commission, form TC-40 (2023)",https://taxsim.nber.org/historical_state_tax_forms/UT/2023/tc-40.pdf
+2023,utah,credit_phaseout_start,hoh,25114,"Utah State Tax Commission, form TC-40 (2023)",https://taxsim.nber.org/historical_state_tax_forms/UT/2023/tc-40.pdf
+2023,utah,credit_phaseout_start,single,16742,"Utah State Tax Commission, form TC-40 (2023)",https://taxsim.nber.org/historical_state_tax_forms/UT/2023/tc-40.pdf

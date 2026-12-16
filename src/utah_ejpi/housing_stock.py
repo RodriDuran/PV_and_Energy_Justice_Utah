@@ -44,6 +44,7 @@ __all__ = [
     "class_indicators",
     "composition_shares",
     "fallback_shares",
+    "type_weights_from_dwelling_weights",
     "read_acs_table",
     "reweight_tracts",
 ]
@@ -94,7 +95,8 @@ def b25127_cells() -> pd.DataFrame:
         Columns ``variable`` (for example ``B25127_004``), ``tenure``
         (``Owner`` or ``Renter``), ``vintage`` (year-built class) and
         ``building_type`` (units-in-structure class: ``1``, ``2 to 4``,
-        ``5 to 19``, ``20 to 49``, ``50 or more`` or ``mobile``).
+        ``5 to 19``, ``20 to 49``, ``50 or more`` or ``mobile``), ``source`` and
+        ``evidence_url`` (the table of the Census Bureau API that gives the labels).
 
     Notes
     -----
@@ -107,7 +109,7 @@ def b25127_cells() -> pd.DataFrame:
     --------
     >>> cells = b25127_cells()
     >>> (len(cells), cells.columns.tolist())
-    (72, ['variable', 'tenure', 'vintage', 'building_type'])
+    (72, ['variable', 'tenure', 'vintage', 'building_type', 'source', 'evidence_url'])
     """
     path = resources.files("utah_ejpi") / "data" / "b25127_cells.csv"
     with resources.as_file(path) as file:
@@ -391,6 +393,108 @@ def build_type_donors(
         ],
     )
     donors = pd.concat(donor_parts, ignore_index=True)
+    return weights, donors
+
+
+#: Name of the level of closeness of each tier of :func:`reweight_tracts`.
+TIER_LEVELS = {1: "puma", 2: "county", 3: "similar_climate_puma", 4: "state"}
+
+
+def type_weights_from_dwelling_weights(
+    dwelling_weights: pd.DataFrame, dwellings: pd.DataFrame, counts: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Express the fitted weights of the dwellings as weights of types and donors.
+
+    The weights fitted to several Census tables (:func:`reweight_tracts`) are one
+    weight per tract and modeled dwelling. The rest of the calculations take, for each
+    tract and type, the weight of the type and the modeled dwellings that stand for
+    it; this function groups the dwellings by their type, adds their weights and
+    divides each by the total of its type.
+
+    Parameters
+    ----------
+    dwelling_weights : pandas.DataFrame
+        Contract ``tract_dwelling_weights``.
+    dwellings : pandas.DataFrame
+        Contract ``resstock_dwellings`` (``building_id``, ``tenure``, ``vintage``,
+        ``building_type``).
+    counts : pandas.DataFrame
+        Contract ``acs_type_counts``, for the margin of error of each type.
+
+    Returns
+    -------
+    tuple of pandas.DataFrame
+        ``(weights, donors)`` with the contracts ``tract_type_weights`` and
+        ``tract_type_donors``. The level of a type is the closest tier that holds
+        more than half of its weight (the tier of the largest part otherwise); a copy
+        of a dwelling of 2000 to 2019 that stands for the class 2020 or later is a
+        donor of that class.
+
+    Raises
+    ------
+    ValueError
+        If a dwelling of the weights is not in ``dwellings``.
+
+    Examples
+    --------
+    >>> w = pd.DataFrame({"GEOID": ["t", "t"], "building_id": [1, 2],
+    ...                   "copy_2020": [False, False], "weight": [30.0, 10.0],
+    ...                   "tier": [1, 2]})
+    >>> d = pd.DataFrame({"building_id": [1, 2], "tenure": "Owner",
+    ...                   "vintage": "1980 to 1999", "building_type": "1"})
+    >>> c = pd.DataFrame({"GEOID": ["t"], "tenure": "Owner",
+    ...                   "vintage": "1980 to 1999", "building_type": "1",
+    ...                   "estimate": [40.0], "moe": [5.0]})
+    >>> weights, donors = type_weights_from_dwelling_weights(w, d, c)
+    >>> weights[["weight", "source_level", "n_donors"]].values.tolist()
+    [[40.0, 'puma', 2]]
+    >>> donors["donor_weight"].tolist()
+    [0.75, 0.25]
+    """
+    key = ["tenure", "vintage", "building_type"]
+    info = dwellings[["building_id", *key]]
+    merged = dwelling_weights.merge(info, on="building_id", how="left")
+    if merged["tenure"].isna().any():
+        raise ValueError(
+            "Some dwellings of the weights are not in the dwellings table."
+        )
+    merged["vintage"] = np.where(merged["copy_2020"], NEWEST_CLASS, merged["vintage"])
+    merged = merged[merged["weight"] > 0].copy()
+    group = ["GEOID", *key]
+    total = merged.groupby(group)["weight"].transform("sum")
+    merged["donor_weight"] = merged["weight"] / total
+    merged["source_level"] = merged["tier"].map(TIER_LEVELS)
+    by_tier = (
+        merged.groupby([*group, "tier"])["weight"]
+        .sum()
+        .unstack(fill_value=0.0)
+        .reindex(columns=[1, 2, 3, 4], fill_value=0.0)
+    )
+    share = by_tier.div(by_tier.sum(axis=1), axis=0)
+    cumulative = share.cumsum(axis=1)
+    closest = (cumulative > 0.5).idxmax(axis=1)
+    sums = merged.groupby(group).agg(
+        weight=("weight", "sum"), n_donors=("weight", "size")
+    )
+    weights = sums.join(closest.rename("tier")).reset_index()
+    weights["source_level"] = weights.pop("tier").map(TIER_LEVELS)
+    weights["built_2020_or_later"] = weights["vintage"] == NEWEST_CLASS
+    weights = weights.merge(counts[[*group, "moe"]], on=group, how="left")
+    weights["moe"] = weights["moe"].fillna(0.0)
+    weights = weights[
+        [
+            "GEOID",
+            *key,
+            "weight",
+            "moe",
+            "built_2020_or_later",
+            "source_level",
+            "n_donors",
+        ]
+    ]
+    donors = merged[
+        [*group, "building_id", "donor_weight", "source_level"]
+    ].reset_index(drop=True)
     return weights, donors
 
 

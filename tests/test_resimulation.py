@@ -82,7 +82,8 @@ def test_weather_file_has_the_header_and_one_line_per_hour():
     assert first[6] == "10.0" and first[8] == "50"
     assert float(first[7]) == pytest.approx(0.1, abs=0.5)  # dew point at 10 C, 50 %
     assert int(first[9]) == pytest.approx(86710, abs=200)  # pressure at 1288 m
-    assert lines[-1].split(",")[3] == "24"  # last hour of 31 December
+    assert lines[-1].split(",")[:4] == ["2018", "12", "31", "24"]
+    assert lines[8 + 23].split(",")[:4] == ["2018", "1", "1", "24"]  # midnight row
 
 
 def test_weather_file_checks_the_table():
@@ -155,3 +156,10 @@ def test_normative_model_swaps_the_thermostat_schedules():
     assert "ideal cooling" not in plain
     with pytest.raises(ValueError, match="thermostat"):
         rs.normative_model("Version,\n  24.2;\n", "s.csv")
+
+
+def test_prepare_model_appends_the_extra_requests_after_the_standard_ones():
+    out = rs.prepare_model(MODEL, extra_requests=rs.FACILITY_METER_REQUESTS)
+    assert out.rstrip().endswith("Output:Meter,OtherFuel2:Facility,Timestep;")
+    assert out.index("Heating:NaturalGas") < out.index("Electricity:Facility")
+    assert "Electricity:Facility" not in rs.prepare_model(MODEL)

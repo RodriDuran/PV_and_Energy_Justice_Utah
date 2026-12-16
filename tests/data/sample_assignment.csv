@@ -1,0 +1,5 @@
+GEOID,energy_type,tariff_id,jurisdiction_id,share,tier
+49001000100,electricity,rmp_sch1_2025,city_a,1.0,real_tariff
+49001000200,electricity,rmp_sch1_2025,city_a,0.6,real_tariff
+49001000200,electricity,provo_sch1_2026,city_a,0.4,real_tariff
+49001000100,natural_gas,dominion_gs_2018_10,city_a,1.0,real_tariff

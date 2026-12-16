@@ -41,8 +41,12 @@ import pandas as pd
 
 __all__ = [
     "build_degree_day_table",
+    "build_household_degree_day_table",
+    "household_points",
+    "weighted_group_mean",
     "compare_degree_days",
     "degree_days",
+    "monthly_degree_days",
     "prism_daily_at_points",
     "puma_degree_days",
     "rank_pumas_by_climate",
@@ -100,6 +104,56 @@ def degree_days(
         temp = temp.reshape(-1, 1)
     hdd = np.clip(heating_base_c - temp, 0.0, None).sum(axis=0)
     cdd = np.clip(temp - cooling_base_c, 0.0, None).sum(axis=0)
+    return hdd, cdd
+
+
+def monthly_degree_days(
+    daily_temperature_c: np.ndarray | pd.DataFrame,
+    months: Sequence[int],
+    heating_base_c: float,
+    cooling_base_c: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Heating and cooling degree days of each calendar month.
+
+    Parameters
+    ----------
+    daily_temperature_c : array-like, shape (n_days, n_places)
+        Daily mean temperature in degrees Celsius.
+    months : sequence of int
+        Calendar month (1 to 12) of each day.
+    heating_base_c, cooling_base_c : float
+        Base temperatures, as in :func:`degree_days`.
+
+    Returns
+    -------
+    tuple of numpy.ndarray
+        ``(hdd, cdd)``, each of shape (12, n_places); a month with no day has zero.
+
+    Raises
+    ------
+    ValueError
+        If ``months`` does not have one value per day.
+
+    Examples
+    --------
+    >>> hdd, cdd = monthly_degree_days([[10.0], [20.0], [10.0]], [1, 1, 2], 18.0, 24.0)
+    >>> hdd[:2, 0].tolist(), float(cdd.sum())
+    ([8.0, 8.0], 0.0)
+    """
+    temp = np.asarray(daily_temperature_c, dtype=float)
+    if temp.ndim == 1:
+        temp = temp.reshape(-1, 1)
+    month = np.asarray(months, dtype=int)
+    if len(month) != len(temp):
+        raise ValueError("There must be one month for each day.")
+    hdd = np.zeros((12, temp.shape[1]))
+    cdd = np.zeros((12, temp.shape[1]))
+    for m in range(1, 13):
+        keep = month == m
+        if keep.any():
+            hdd[m - 1], cdd[m - 1] = degree_days(
+                temp[keep], heating_base_c, cooling_base_c
+            )
     return hdd, cdd
 
 
@@ -231,6 +285,166 @@ def tract_points(tiger_path: str | os.PathLike) -> pd.DataFrame:
     tracts = geopandas.read_file(tiger_path)
     points = tracts.geometry.representative_point()
     return pd.DataFrame({"id": tracts["GEOID"], "lon": points.x, "lat": points.y})
+
+
+def household_points(
+    tract_points_table: pd.DataFrame,
+    blocks_path: str | os.PathLike,
+    occupied_units: pd.Series,
+) -> pd.DataFrame:
+    """Points where the households of each tract live, with their weights.
+
+    A large tract can span valleys and mountains, and the point inside it where the
+    climate is read (:func:`tract_points`) can lie where nobody lives. The households
+    are better located by the internal point of each census block, weighted by the
+    occupied housing units of the block.
+
+    Parameters
+    ----------
+    tract_points_table : pandas.DataFrame
+        Output of :func:`tract_points` (columns ``id``, ``lon``, ``lat``); a tract
+        without occupied blocks keeps its point with weight one.
+    blocks_path : path-like
+        TIGER/Line 2020 block file (``tl_2020_<state>_tabblock20``, shapefile or
+        attribute table) with ``GEOID20``, ``INTPTLAT20`` and ``INTPTLON20``.
+    occupied_units : pandas.Series
+        Occupied housing units by 15-character block ``GEOID``.
+
+    Returns
+    -------
+    pandas.DataFrame
+        ``id`` (tract ``GEOID``), ``lon``, ``lat`` and ``weight``, one row per
+        block with households plus one row per tract without households.
+
+    Notes
+    -----
+    Requires the optional package ``geopandas``.
+
+    Examples
+    --------
+    >>> household_points(tract_points("tl_2020_49_tract.dbf"),
+    ...                  "tl_2020_49_tabblock20.dbf", units).head()  # doctest: +SKIP
+    """
+    import geopandas  # optional dependency, imported when needed
+
+    blocks = geopandas.read_file(blocks_path)
+    table = pd.DataFrame(
+        {
+            "block": blocks["GEOID20"].astype(str),
+            "lon": pd.to_numeric(blocks["INTPTLON20"]),
+            "lat": pd.to_numeric(blocks["INTPTLAT20"]),
+        }
+    )
+    table["weight"] = table["block"].map(occupied_units).fillna(0.0).astype(float)
+    table["id"] = table["block"].str[:11]
+    table = table[table["weight"] > 0.0][["id", "lon", "lat", "weight"]]
+    missing = tract_points_table[~tract_points_table["id"].isin(table["id"])]
+    fallback = missing[["id", "lon", "lat"]].assign(weight=1.0)
+    return pd.concat([table, fallback], ignore_index=True)
+
+
+def weighted_group_mean(
+    values: np.ndarray, groups: Sequence, weights: Sequence[float]
+) -> tuple[np.ndarray, np.ndarray]:
+    """Weighted mean of the columns of an array within each group.
+
+    Parameters
+    ----------
+    values : numpy.ndarray, shape (n_points, k)
+        One row per point; a one-dimensional input is read as one column.
+    groups : sequence
+        Group label of each point.
+    weights : sequence of float
+        Weight of each point.
+
+    Returns
+    -------
+    tuple
+        ``(labels, means)``: the sorted group labels and an array of shape
+        (n_groups, k).
+
+    Raises
+    ------
+    ValueError
+        If the lengths differ or a group has zero total weight.
+
+    Examples
+    --------
+    >>> labels, means = weighted_group_mean([[1.0], [3.0], [10.0]], ["a", "a", "b"],
+    ...                                     [1.0, 3.0, 2.0])
+    >>> labels.tolist(), means.ravel().tolist()
+    (['a', 'b'], [2.5, 10.0])
+    """
+    v = np.asarray(values, dtype=float)
+    if v.ndim == 1:
+        v = v.reshape(-1, 1)
+    w = np.asarray(weights, dtype=float)
+    g = np.asarray(groups)
+    if not (len(v) == len(w) == len(g)):
+        raise ValueError("values, groups and weights must have the same length.")
+    labels, index = np.unique(g, return_inverse=True)
+    total = np.bincount(index, weights=w, minlength=len(labels))
+    if (total <= 0).any():
+        raise ValueError("Every group needs a positive total weight.")
+    sums = np.vstack(
+        [
+            np.bincount(index, weights=w * v[:, k], minlength=len(labels))
+            for k in range(v.shape[1])
+        ]
+    ).T
+    return labels, sums / total[:, None]
+
+
+def build_household_degree_day_table(
+    files: Sequence[str | os.PathLike],
+    points: pd.DataFrame,
+    kind: str,
+    heating_base_c: float,
+    cooling_base_c: float,
+) -> pd.DataFrame:
+    """Degree days of each place as the weighted mean over its points.
+
+    The degree days are computed for each point from its daily series (as in
+    :func:`build_degree_day_table`) and averaged within each ``id`` with the column
+    ``weight`` of ``points`` (see :func:`household_points`).
+
+    Parameters
+    ----------
+    files : sequence of path-like
+        Daily PRISM files of one year.
+    points : pandas.DataFrame
+        Columns ``id``, ``lon``, ``lat`` and ``weight``.
+    kind : {"tract", "station"}
+        Kind of place, written in the result.
+    heating_base_c, cooling_base_c : float
+        Base temperatures in degrees Celsius.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Same contract as :func:`build_degree_day_table`.
+
+    Examples
+    --------
+    >>> build_household_degree_day_table(
+    ...     files, hh_points, "tract", 18.0, 26.0
+    ... )  # doctest: +SKIP
+    """
+    daily = prism_daily_at_points(files, points["lon"], points["lat"])
+    hdd, cdd = degree_days(daily, heating_base_c, cooling_base_c)
+    labels, means = weighted_group_mean(
+        np.column_stack([hdd, cdd]), points["id"].astype(str), points["weight"]
+    )
+    return pd.DataFrame(
+        {
+            "id": labels,
+            "kind": kind,
+            "hdd": means[:, 0],
+            "cdd": means[:, 1],
+            "hdd_base_c": float(heating_base_c),
+            "cdd_base_c": float(cooling_base_c),
+        }
+    )
 
 
 def build_degree_day_table(

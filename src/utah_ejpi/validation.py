@@ -44,15 +44,23 @@ import pandas as pd
 __all__ = [
     "COMPARISONS",
     "GROUP_TYPES",
+    "compare_income_summaries",
     "compare_with_recs",
+    "income_summary",
     "lead_convergence",
+    "log_cost_difference",
     "base_load_heating_factor",
+    "bootstrap_ratio",
     "measured_level_factors",
     "read_eia_gas_customers",
     "read_eia_monthly_residential",
     "read_eia_residential_totals",
     "read_lead_tract_means",
+    "read_pums_households",
     "read_recs",
+    "replicate_ratio",
+    "resstock_household_incomes",
+    "INCOME_2019_TO_2018",
     "recs_end_use_means",
     "resstock_end_use_means",
     "recs_share",
@@ -63,6 +71,7 @@ __all__ = [
     "implied_composition",
     "observed_composition",
     "resstock_class",
+    "weighted_quantile",
 ]
 
 #: Comparisons by tenure: name -> (ACS table, ResStock column that gives the class).
@@ -91,7 +100,8 @@ def composition_classes() -> pd.DataFrame:
     -------
     pandas.DataFrame
         Columns ``table`` (``heating_fuel``, ``bedrooms`` or ``household_size``),
-        ``variable`` (variable of the ACS table), ``tenure`` and ``class``.
+        ``variable`` (variable of the ACS table), ``tenure``, ``class``, ``source`` and
+        ``evidence_url`` (the table of the Census Bureau API that gives the labels).
         Built from the variable labels of the Census Bureau API for the tables
         B25117, B25042 and B25009; the totals and subtotals are not included.
         Bedrooms "none" and "1" form one class because ResStock has no
@@ -101,7 +111,7 @@ def composition_classes() -> pd.DataFrame:
     --------
     >>> classes = composition_classes()
     >>> classes.columns.tolist()
-    ['table', 'variable', 'tenure', 'class']
+    ['table', 'variable', 'tenure', 'class', 'source', 'evidence_url']
     """
     path = resources.files("utah_ejpi") / "data" / "composition_classes.csv"
     with resources.as_file(path) as file:
@@ -1250,3 +1260,605 @@ def lead_convergence(tract_energy: pd.DataFrame, lead: pd.DataFrame) -> pd.DataF
         both = joined[[mod, ref]].dropna()
         rows.append((mod, ref, both[mod].corr(both[ref], method="spearman"), len(both)))
     return pd.DataFrame(rows, columns=["modeled", "lead", "spearman", "tracts"])
+
+
+# ---------------------------------------------------------------------------
+# Household incomes: ResStock against the Census microdata
+# ---------------------------------------------------------------------------
+
+_PUMS_COLUMNS = (
+    "SERIALNO",
+    "PUMA",
+    "TYPE",
+    "WGTP",
+    "NP",
+    "TEN",
+    "BLD",
+    "YBL",
+    "BDSP",
+    "HFL",
+    "ELEFP",
+    "ELEP",
+    "GASFP",
+    "GASP",
+    "FULFP",
+    "FULP",
+    "HINCP",
+    "ADJINC",
+    "ADJHSG",
+)
+
+
+def weighted_quantile(
+    values: np.ndarray | pd.Series,
+    weights: np.ndarray | pd.Series,
+    probs: Sequence[float] | float,
+) -> np.ndarray | float:
+    """Quantiles of a weighted sample, interpolating the cumulative share of weight.
+
+    The cumulative share of weight is computed at each observation in increasing
+    order and the quantile is read from it by linear interpolation.
+
+    Parameters
+    ----------
+    values : array-like
+        Observations.
+    weights : array-like
+        Non-negative weights, one per observation.
+    probs : float or sequence of float
+        Probabilities between 0 and 1.
+
+    Returns
+    -------
+    float or numpy.ndarray
+        The quantiles, in the order of ``probs``.
+
+    Examples
+    --------
+    >>> float(weighted_quantile([1.0, 2.0, 3.0], [1.0, 1.0, 1.0], 0.5))
+    1.5
+    """
+    x = np.asarray(values, dtype=float)
+    w = np.asarray(weights, dtype=float)
+    order = np.argsort(x)
+    cum = np.cumsum(w[order]) / w.sum()
+    return np.interp(probs, cum, x[order])
+
+
+_PUMS_BUILDING_GROUPS = {
+    1: "mobile",
+    2: "detached",
+    3: "attached",
+    4: "small_multi",
+    5: "small_multi",
+    6: "mid_multi",
+    7: "mid_multi",
+    8: "large_multi",
+    9: "large_multi",
+}
+INCOME_2019_TO_2018 = 1.0181179
+
+_RESSTOCK_BUILDING_GROUPS = {
+    "Mobile Home": "mobile",
+    "Single-Family Detached": "detached",
+    "Single-Family Attached": "attached",
+    "2 Unit": "small_multi",
+    "3 or 4 Unit": "small_multi",
+    "5 to 9 Unit": "mid_multi",
+    "10 to 19 Unit": "mid_multi",
+    "20 to 49 Unit": "large_multi",
+    "50 or more Unit": "large_multi",
+}
+
+
+#: Names that the survey changed after 2018: type of housing record and year built.
+_PUMS_RENAMED = {"TYPEHUGQ": "TYPE", "YRBLT": "YBL"}
+
+
+def read_pums_households(
+    path: str | os.PathLike, replicate_weights: bool = False
+) -> pd.DataFrame:
+    r"""Read the occupied housing units of a PUMS housing file with their incomes.
+
+    The household income (``HINCP``) is brought to the dollars of the last year of
+    the file with the factor of each record (``ADJINC``), and the costs of
+    electricity (monthly), gas (monthly) and other fuels (yearly) with the housing
+    factor (``ADJHSG``), both with six implied decimals (data dictionary of the
+    survey). A cost is missing when the household does not pay it separately:
+    it is included in the rent or the condominium fee, or the gas is included in
+    the electricity payment (flags ``ELEFP``, ``GASFP``, ``FULFP``). The annual
+    cost of a household is observed only when none of its costs is in that case;
+    a fuel that is not used or not charged counts as zero.
+
+    Parameters
+    ----------
+    path : path-like
+        ``psam_h<state FIPS>.csv`` of the American Community Survey public use
+        microdata sample.
+    replicate_weights : bool
+        Also return the 80 replicate weights (``rw1`` to ``rw80``) that give the
+        sampling error with the successive difference replication method.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per occupied housing unit with columns ``puma`` (five characters,
+        2010 geography for the 2018 files), ``weight``, ``persons``, ``tenure``,
+        ``building``, ``year_built``, ``bedrooms``, ``heating_fuel`` (survey
+        codes), ``tenure_group`` (``owner`` or ``renter``; occupied without rent
+        counts as renter), ``building_group`` (``mobile``, ``detached``,
+        ``attached``, ``small_multi`` of 2 to 4 units, ``mid_multi`` of 5 to 19
+        and ``large_multi`` of 20 or more; missing for boats and vehicles),
+        ``income``, ``electricity_month``, ``gas_month`` and ``other_fuel_year``
+        (dollars, missing when not paid separately), ``cost_observed`` (bool) and
+        ``annual_cost`` (dollars: 12 months of electricity and gas plus the
+        other fuels; missing unless ``cost_observed``).
+
+    Raises
+    ------
+    ValueError
+        If a column of the survey is missing from the file.
+
+    References
+    ----------
+    U.S. Census Bureau, 2014-2018 ACS PUMS data dictionary
+    (``census_2020_pums_dictionary``). The files of later years name the type of
+    record ``TYPEHUGQ`` and the year built ``YRBLT``; both are read as ``TYPE`` and
+    ``YBL`` (the codes of the year built differ between files).
+
+    Examples
+    --------
+    >>> import io
+    >>> text = (
+    ...     "SERIALNO,PUMA,TYPE,WGTP,NP,TEN,BLD,YBL,BDSP,HFL,ELEFP,ELEP,GASFP,GASP,"
+    ...     "FULFP,FULP,HINCP,ADJINC,ADJHSG\n"
+    ...     "1,03001,1,20,2,1,2,5,3,1,3,100,4,50,3,,60000,1013097,1000000\n"
+    ... )
+    >>> out = read_pums_households(io.StringIO(text))
+    >>> out["income"].round().tolist(), out["annual_cost"].tolist()
+    ([60786.0], [1800.0])
+    """
+    raw = pd.read_csv(path, dtype={"PUMA": str, "SERIALNO": str}, low_memory=False)
+    raw = raw.rename(
+        columns={
+            old: new
+            for old, new in _PUMS_RENAMED.items()
+            if old in raw.columns and new not in raw.columns
+        }
+    )
+    wanted = list(_PUMS_COLUMNS)
+    replicates = [f"WGTP{i}" for i in range(1, 81)]
+    if replicate_weights:
+        wanted += replicates
+    missing = set(wanted) - set(raw.columns)
+    if missing:
+        raise ValueError(f"Columns missing from the microdata file: {sorted(missing)}")
+    raw = raw[(raw["TYPE"] == 1) & raw["HINCP"].notna()]
+    housing = raw["ADJHSG"] / 1e6
+    electricity = raw["ELEP"].where(raw["ELEFP"] == 3) * housing
+    gas = raw["GASP"].where(raw["GASFP"] == 4) * housing
+    other = raw["FULP"].where(raw["FULFP"] == 3) * housing
+    observed = (
+        raw["ELEFP"].isin([2, 3])
+        & raw["GASFP"].isin([3, 4])
+        & raw["FULFP"].isin([2, 3])
+    )
+    annual = 12 * electricity.fillna(0.0) + 12 * gas.fillna(0.0) + other.fillna(0.0)
+    out = pd.DataFrame(
+        {
+            "puma": raw["PUMA"].str.zfill(5),
+            "weight": raw["WGTP"].astype(float),
+            "persons": raw["NP"],
+            "tenure": raw["TEN"],
+            "building": raw["BLD"],
+            "year_built": raw["YBL"],
+            "bedrooms": raw["BDSP"],
+            "heating_fuel": raw["HFL"],
+            "tenure_group": np.where(raw["TEN"].isin([1, 2]), "owner", "renter"),
+            "building_group": raw["BLD"].map(_PUMS_BUILDING_GROUPS),
+            "income": raw["HINCP"] * raw["ADJINC"] / 1e6,
+            "electricity_month": electricity,
+            "gas_month": gas,
+            "other_fuel_year": other,
+            "cost_observed": observed,
+            "annual_cost": annual.where(observed),
+        }
+    )
+    if replicate_weights:
+        for i, name in enumerate(replicates, start=1):
+            out[f"rw{i}"] = raw[name].astype(float)
+    return out.reset_index(drop=True)
+
+
+def resstock_household_incomes(
+    path: str | os.PathLike, dollar_factor: float = INCOME_2019_TO_2018
+) -> pd.DataFrame:
+    """Read the occupied dwellings of ResStock with the income of each.
+
+    The income of a dwelling is ``in.representative_income``: the weighted median of
+    the incomes of the 2015-2019 survey households in its cell, in 2019 dollars, with
+    zero and negative values set to 1 (technical reference guide, sections 4.11.1
+    and 4.11.2). Incomes above 1 are divided by ``dollar_factor`` to give 2018
+    dollars; the value 1 that marks a household without positive income is kept.
+    The last five characters of ``in.puma`` are the code of the 2010 zone of
+    microdata.
+
+    Parameters
+    ----------
+    path : path-like
+        ``<state>_upgrade0.parquet`` of the annual results of ResStock.
+    dollar_factor : float
+        Divisor from 2019 to 2018 dollars. The default is the second factor of the
+        2018 income adjustment in the data dictionary of the 2015-2019 survey
+        (``census_2020_pums_dictionary``). Use 1 to keep 2019 dollars.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Columns ``building_id``, ``puma``, ``weight``, ``income``, ``occupants``
+        (``10+`` is 10), ``tenure_group`` and ``building_group`` (same classes as
+        :func:`read_pums_households`) for the occupied dwellings.
+
+    Examples
+    --------
+    >>> resstock_household_incomes("UT_upgrade0.parquet")  # doctest: +SKIP
+    """
+    raw = pd.read_parquet(
+        path,
+        columns=[
+            "bldg_id",
+            "in.puma",
+            "in.representative_income",
+            "weight",
+            "in.vacancy_status",
+            "in.tenure",
+            "in.geometry_building_type_acs",
+            "in.occupants",
+        ],
+    )
+    raw = raw[raw["in.vacancy_status"] == "Occupied"]
+    income = raw["in.representative_income"].astype(float)
+    income = income.where(income <= 1.0, income / dollar_factor)
+    return pd.DataFrame(
+        {
+            "building_id": raw["bldg_id"],
+            "puma": raw["in.puma"].str[-5:],
+            "weight": raw["weight"].astype(float),
+            "income": income,
+            "occupants": raw["in.occupants"]
+            .str.replace("+", "", regex=False)
+            .astype(int),
+            "tenure_group": raw["in.tenure"].str.lower(),
+            "building_group": raw["in.geometry_building_type_acs"].map(
+                _RESSTOCK_BUILDING_GROUPS
+            ),
+        }
+    ).reset_index(drop=True)
+
+
+def income_summary(
+    table: pd.DataFrame,
+    by: str = "puma",
+    probs: Sequence[float] = (0.1, 0.25, 0.5, 0.75, 0.9),
+    thresholds: Sequence[float] = (15000.0, 25000.0),
+) -> pd.DataFrame:
+    """Summarise the weighted distribution of household income by group.
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        Columns ``income``, ``weight`` and the grouping column.
+    by : str
+        Grouping column.
+    probs : sequence of float
+        Probabilities of the quantiles.
+    thresholds : sequence of float
+        Income limits (dollars) of the shares below them.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per group: ``sample`` (records), ``households`` (sum of weights),
+        ``mean``, ``q<percent>`` for each probability, ``below_<limit>`` and
+        ``nonpositive`` (percent of households with an income of 1 dollar or
+        less, the value that ResStock gives to zero and negative incomes).
+
+    Examples
+    --------
+    >>> t = pd.DataFrame(
+    ...     {"puma": ["a"] * 3, "income": [0.0, 20000.0, 90000.0], "weight": [1.0] * 3}
+    ... )
+    >>> float(income_summary(t, thresholds=(25000.0,)).loc[0, "below_25000"])
+    66.7
+    """
+    rows = []
+    for key, g in table.groupby(by):
+        w = g["weight"].to_numpy()
+        x = g["income"].to_numpy()
+        row = {
+            by: key,
+            "sample": len(g),
+            "households": float(w.sum()),
+            "mean": float(np.average(x, weights=w)),
+        }
+        for p, q in zip(probs, weighted_quantile(x, w, probs), strict=True):
+            row[f"q{round(100 * p)}"] = float(q)
+        for t in thresholds:
+            row[f"below_{round(t)}"] = round(100 * w[x < t].sum() / w.sum(), 1)
+        row["nonpositive"] = round(100 * w[x <= 1.0].sum() / w.sum(), 2)
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def compare_income_summaries(
+    modeled: pd.DataFrame, observed: pd.DataFrame, by: str = "puma"
+) -> pd.DataFrame:
+    """Put two income summaries side by side with their ratios.
+
+    Parameters
+    ----------
+    modeled, observed : pandas.DataFrame
+        Output of :func:`income_summary`.
+    by : str
+        Grouping column.
+
+    Returns
+    -------
+    pandas.DataFrame
+        The groups present in both, with every column of each summary suffixed
+        ``_modeled`` and ``_observed`` and the ratio of the means and medians
+        (``mean_ratio``, ``q50_ratio``).
+
+    Examples
+    --------
+    >>> a = pd.DataFrame({"puma": ["a"], "mean": [110.0], "q50": [100.0]})
+    >>> b = pd.DataFrame({"puma": ["a"], "mean": [100.0], "q50": [80.0]})
+    >>> compare_income_summaries(a, b)[["mean_ratio", "q50_ratio"]].round(2).values
+    array([[1.1 , 1.25]])
+    """
+    out = modeled.merge(observed, on=by, suffixes=("_modeled", "_observed"))
+    out["mean_ratio"] = out["mean_modeled"] / out["mean_observed"]
+    out["q50_ratio"] = out["q50_modeled"] / out["q50_observed"]
+    return out
+
+
+def replicate_ratio(
+    table: pd.DataFrame,
+    group: str | Sequence[str],
+    numerator: str,
+    denominator: str | None = None,
+    weight: str = "weight",
+    replicate_prefix: str = "rw",
+    factor: float = 4.0 / 80.0,
+) -> pd.DataFrame:
+    """Weighted ratio by group with its standard error from replicate weights.
+
+    The estimate is the sum of ``weight * numerator`` over the sum of
+    ``weight * denominator`` in each group (a mean, or a share when the numerator
+    is 0 or 1). The standard error follows the successive difference replication
+    of the American Community Survey: ``sqrt(factor * sum((x_r - x)^2))`` over the
+    replicate estimates ``x_r`` (80 replicate weights, factor 4/80).
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        One row per household with the weight, the replicate weights
+        (``<prefix>1``, ``<prefix>2``, ...) and the columns used.
+    group : str or sequence of str
+        Grouping columns.
+    numerator, denominator : str
+        Columns; a missing denominator is one for every row. Rows with a missing
+        numerator or denominator are left out.
+    weight : str
+        Weight column.
+    replicate_prefix : str
+        Prefix of the replicate weight columns.
+    factor : float
+        Variance factor of the replicates.
+
+    Returns
+    -------
+    pandas.DataFrame
+        The group columns, ``estimate``, ``se`` and ``sample`` (records).
+
+    References
+    ----------
+    U.S. Census Bureau, 2014-2018 ACS PUMS README, section VIII.B
+    (``census_2020_pums_dictionary``).
+
+    Examples
+    --------
+    >>> t = pd.DataFrame({"g": ["a"] * 4, "x": [1.0, 2.0, 3.0, 4.0], "weight": 1.0})
+    >>> for i in range(1, 5):
+    ...     t[f"rw{i}"] = 1.0
+    >>> float(replicate_ratio(t, "g", "x", factor=0.25).loc[0, "estimate"])
+    2.5
+    """
+    keys = [group] if isinstance(group, str) else list(group)
+    reps = [
+        c
+        for c in table.columns
+        if c.startswith(replicate_prefix) and c[len(replicate_prefix) :].isdigit()
+    ]
+    num = table[numerator].astype(float)
+    den = (
+        table[denominator].astype(float)
+        if denominator
+        else pd.Series(1.0, index=table.index)
+    )
+    keep = num.notna() & den.notna()
+    t = table.loc[keep]
+    num, den = num[keep], den[keep]
+    labels = [t[k] for k in keys]
+    top_full = (t[weight] * num).groupby(labels).sum()
+    bottom_full = (t[weight] * den).groupby(labels).sum()
+    est = top_full / bottom_full
+    top = t[reps].mul(num, axis=0).groupby(labels).sum()
+    bottom = t[reps].mul(den, axis=0).groupby(labels).sum()
+    spread = ((top / bottom).sub(est, axis=0) ** 2).sum(axis=1)
+    out = pd.DataFrame(
+        {
+            "estimate": est,
+            "se": np.sqrt(factor * spread),
+            "sample": t.groupby(labels).size(),
+        }
+    )
+    return out.reset_index()
+
+
+def bootstrap_ratio(
+    table: pd.DataFrame,
+    group: str,
+    unit: str,
+    numerator: str,
+    denominator: str,
+    draws: int = 200,
+    seed: int = 0,
+) -> pd.DataFrame:
+    """Weighted ratio by group with its standard error from resampling the units.
+
+    Each row is already weighted: the estimate of a group is the sum of its
+    numerators over the sum of its denominators. A draw resamples the sampled
+    units (for example the ResStock buildings) with replacement, keeping every row
+    of a unit together, and the standard error is the standard deviation of the
+    estimate over the draws.
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        Weighted numerators and denominators, with the group and the sampled unit.
+    group, unit : str
+        Group and unit columns.
+    numerator, denominator : str
+        Columns with the weighted numerator and denominator.
+    draws : int
+        Number of resamples.
+    seed : int
+        Seed of the random generator.
+
+    Returns
+    -------
+    pandas.DataFrame
+        ``group``, ``estimate`` and ``se``.
+
+    Examples
+    --------
+    >>> t = pd.DataFrame(
+    ...     {"g": ["a"] * 4, "u": [1, 2, 3, 4], "n": [1.0, 0.0, 1.0, 0.0], "d": 1.0}
+    ... )
+    >>> float(bootstrap_ratio(t, "g", "u", "n", "d", draws=50).loc[0, "estimate"])
+    0.5
+    """
+    units = pd.Index(table[unit].unique())
+    groups = pd.Index(sorted(table[group].unique()))
+    idx_u = units.get_indexer(table[unit])
+    idx_g = groups.get_indexer(table[group])
+    num = np.zeros((len(groups), len(units)))
+    den = np.zeros_like(num)
+    np.add.at(num, (idx_g, idx_u), table[numerator].to_numpy(float))
+    np.add.at(den, (idx_g, idx_u), table[denominator].to_numpy(float))
+    rng = np.random.default_rng(seed)
+    multiplicity = rng.multinomial(
+        len(units), np.full(len(units), 1.0 / len(units)), size=draws
+    )
+    with np.errstate(invalid="ignore", divide="ignore"):
+        reps = (multiplicity @ num.T) / (multiplicity @ den.T)
+        est = num.sum(axis=1) / den.sum(axis=1)
+    return pd.DataFrame(
+        {group: groups, "estimate": est, "se": np.nanstd(reps, axis=0, ddof=1)}
+    )
+
+
+def log_cost_difference(
+    data: pd.DataFrame,
+    outcome: str,
+    group: str,
+    reference: str,
+    covariates: list[str],
+    weight: str,
+    replicate_weights: list[str],
+) -> pd.DataFrame:
+    """Difference of an outcome between groups, with covariates, in percent.
+
+    Weighted least squares of the logarithm of the outcome on the group dummies and
+    the covariates. The standard error uses the replicate weights of the survey
+    (delete-one jackknife with the factor ``(R - 1) / R`` of ``R`` replicates, as the
+    Residential Energy Consumption Survey prescribes).
+
+    Parameters
+    ----------
+    data : pandas.DataFrame
+        One row per household, with no missing value in the used columns.
+    outcome : str
+        Column with a positive outcome (for example the yearly energy cost).
+    group : str
+        Column with the group of each household.
+    reference : str
+        Group that the others are compared with.
+    covariates : list of str
+        Numeric columns that enter the regression (take their logarithm before if
+        needed).
+    weight : str
+        Column with the weight of the household.
+    replicate_weights : list of str
+        Columns with the replicate weights.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per group other than the reference: ``group``, ``households``
+        (unweighted), ``difference_pct`` (percent difference against the reference)
+        and ``se_log`` (standard error of the coefficient of the logarithm).
+
+    Raises
+    ------
+    ValueError
+        If the reference is not among the groups or the outcome is not positive.
+
+    Examples
+    --------
+    >>> rng = np.random.default_rng(1)
+    >>> n = 400
+    >>> df = pd.DataFrame({
+    ...     "g": rng.choice(["a", "b"], n), "x": rng.normal(size=n), "w": np.ones(n)})
+    >>> df["y"] = np.exp(1.0 + 0.1 * df["x"] + np.where(df["g"] == "b", 0.2, 0.0))
+    >>> reps = []
+    >>> for i in range(10):
+    ...     df[f"r{i}"] = np.where(np.arange(n) % 10 == i, 0.0, 1.0)
+    ...     reps.append(f"r{i}")
+    >>> out = log_cost_difference(df, "y", "g", "a", ["x"], "w", reps)
+    >>> round(float(out["difference_pct"].iloc[0]), 1)
+    22.1
+    """
+    if reference not in set(data[group]):
+        raise ValueError(f"reference {reference!r} is not among the groups")
+    if (data[outcome] <= 0.0).any():
+        raise ValueError("the outcome must be positive")
+    others = sorted(set(data[group]) - {reference})
+    design = pd.DataFrame({"constant": 1.0}, index=data.index)
+    for name in others:
+        design[name] = (data[group] == name).astype(float)
+    for name in covariates:
+        design[name] = data[name].astype(float)
+    y = np.log(data[outcome].to_numpy(float))
+
+    def fit(w: pd.Series) -> np.ndarray:
+        root = np.sqrt(w.to_numpy(float))[:, None]
+        return np.linalg.lstsq(design.to_numpy() * root, y * root[:, 0], rcond=None)[0]
+
+    beta = fit(data[weight])
+    reps = np.array([fit(data[r]) for r in replicate_weights])
+    n = len(replicate_weights)
+    se = np.sqrt((n - 1) / n * ((reps - beta) ** 2).sum(axis=0))
+    rows = []
+    for name in others:
+        k = list(design.columns).index(name)
+        rows.append(
+            {
+                group: name,
+                "households": int((data[group] == name).sum()),
+                "difference_pct": 100.0 * (np.exp(beta[k]) - 1.0),
+                "se_log": float(se[k]),
+            }
+        )
+    return pd.DataFrame(rows)

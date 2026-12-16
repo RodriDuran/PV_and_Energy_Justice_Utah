@@ -42,6 +42,7 @@ import pandas as pd
 
 __all__ = [
     "ENERGYPLUS_VERSION",
+    "FACILITY_METER_REQUESTS",
     "OUTPUT_REQUESTS",
     "add_ideal_cooling",
     "build_weather_epw",
@@ -196,9 +197,11 @@ def build_weather_epw(
         "COMMENTS 2,",
         "DATA PERIODS,1,1,Data,Monday,1/1,12/31",
     ]
-    stamps = pd.date_range(f"{year}-01-01 01:00", periods=8760, freq="h")
+    # Each row is labelled with the hour it ends (1 to 24) on the day it belongs to,
+    # so the last row is 31 December, hour 24, as the weather file standard requires.
+    stamps = pd.date_range(f"{year}-01-01 00:00", periods=8760, freq="h")
     for i, stamp in enumerate(stamps):
-        hour = stamp.hour if stamp.hour != 0 else 24
+        hour = stamp.hour + 1
         fields = [
             year, stamp.month, stamp.day, hour, 0, _QUALITY_FLAGS,
             f"{temp[i]:.1f}", f"{dew[i]:.1f}", f"{rh[i]:.0f}", f"{pressure:.0f}",
@@ -300,7 +303,21 @@ def fix_foundation_custom_blocks(idf_text: str) -> str:
     return re.sub(r"Foundation:Kiva,\s*\n[^;]*;", one, idf_text)
 
 
-def prepare_model(idf_text: str, fix_hydronic: bool = True) -> str:
+#: Facility meters of every fuel, requested at every time step when the whole home is
+#: needed (the totals of the dwelling and not only of heating and cooling).
+FACILITY_METER_REQUESTS = """
+Output:Meter,Electricity:Facility,Timestep;
+Output:Meter,NaturalGas:Facility,Timestep;
+Output:Meter,Propane:Facility,Timestep;
+Output:Meter,FuelOilNo2:Facility,Timestep;
+Output:Meter,OtherFuel1:Facility,Timestep;
+Output:Meter,OtherFuel2:Facility,Timestep;
+"""
+
+
+def prepare_model(
+    idf_text: str, fix_hydronic: bool = True, extra_requests: str = ""
+) -> str:
     """Prepare a model of ResStock for a simulation that writes the outputs needed.
 
     Writes the file of time-step results, repairs the water flows of hydronic
@@ -312,6 +329,9 @@ def prepare_model(idf_text: str, fix_hydronic: bool = True) -> str:
         Text of the model.
     fix_hydronic : bool
         Apply :func:`fix_hydronic_flows`.
+    extra_requests : str
+        Further output requests to append, for example
+        :data:`FACILITY_METER_REQUESTS`.
 
     Returns
     -------
@@ -336,7 +356,7 @@ def prepare_model(idf_text: str, fix_hydronic: bool = True) -> str:
         r"\1Yes\2",
         text,
     )
-    return text + "\n" + OUTPUT_REQUESTS
+    return text + "\n" + OUTPUT_REQUESTS + extra_requests
 
 
 def _field(chunk: str) -> str:

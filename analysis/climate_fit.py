@@ -16,6 +16,49 @@ from utah_ejpi import energy_requirement as er
 FIT_STATIONS = f"climate_fit_stations_{config.STATE.lower()}.csv"
 
 
+def tract_household_points() -> pd.DataFrame:
+    """Points where the households of each tract of the state live, with weights.
+
+    The internal point of every census block with occupied housing units (2020
+    Census) weighted by those units; a tract without households keeps its
+    representative point (``climate.household_points``).
+    """
+    state = config.STATE.lower()
+    geography = config.RAW / "geography"
+    tracts = climate.tract_points(
+        geography
+        / f"tiger_2020_tract_{state}"
+        / f"tl_2020_{config.STATE_FIPS}_tract.shp"
+    )
+    units = pd.read_csv(
+        config.RAW / "census_2020" / f"H3_dhc2020_block_{state}.csv",
+        dtype={"GEOID_BLOCK": str},
+    ).set_index("GEOID_BLOCK")["H3_002N"]
+    blocks = (
+        geography / "tiger_2020_block" / f"tl_2020_{config.STATE_FIPS}_tabblock20.shp"
+    )
+    return climate.household_points(tracts, blocks, units)
+
+
+def exponents(columns) -> dict[str, float | tuple[float, float]]:
+    """Exponent of the climate ratio of each gap quantity among ``columns``.
+
+    The heating gap responds less to the climate than the energy of the dwelling
+    (``config.CLIMATE_EXPONENT_HEATING_GAP``) and the cooling gap has one exponent for
+    the colder and one for the warmer tracts (``config.CLIMATE_EXPONENT_COOLING_GAP``);
+    shares and counts are not energies and are left out.
+    """
+    out: dict[str, float | tuple[float, float]] = {}
+    for c in columns:
+        if not c.startswith("gap_") or "share" in c:
+            continue
+        if "heating" in c:
+            out[c] = config.CLIMATE_EXPONENT_HEATING_GAP
+        elif "cooling" in c:
+            out[c] = config.CLIMATE_EXPONENT_COOLING_GAP
+    return out
+
+
 def fit_states(end_use: str) -> list[str]:
     """States whose counties are used to fit the line of one use of energy."""
     return list(config.CLIMATE_FIT_STATES.get(end_use, [config.STATE]))
@@ -113,17 +156,12 @@ def daily_temperatures(dwellings: pd.DataFrame) -> tuple:
         raise FileNotFoundError(
             f"Expected 365 daily PRISM files in data/raw/climate, found {len(files)}."
         )
-    tiger = (
-        raw
-        / "geography"
-        / f"tiger_2020_tract_{config.STATE.lower()}"
-        / f"tl_2020_{config.STATE_FIPS}_tract.shp"
+    points = tract_household_points()
+    daily = climate.prism_daily_at_points(files, points["lon"], points["lat"])
+    labels, means = climate.weighted_group_mean(
+        daily.T, points["id"].astype(str), points["weight"]
     )
-    points = climate.tract_points(tiger)
-    tracts = pd.DataFrame(
-        climate.prism_daily_at_points(files, points["lon"], points["lat"]).T,
-        index=points["id"].astype(str),
-    )
+    tracts = pd.DataFrame(means, index=labels)
     stations = (
         dwellings.drop_duplicates("county")
         .rename(columns={"county": "id", "weather_lon": "lon", "weather_lat": "lat"})[

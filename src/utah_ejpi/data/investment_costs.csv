@@ -1,0 +1,75 @@
+item,technology,value,unit,base_year,source,evidence_url
+ashp_equipment_3ton_ducted,heat_pump,4270,USD,2022,EIA updated buildings sector equipment costs 2023 (typical 15.3 SEER 36 kBtu/h retail),https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf
+ashp_installation_3ton_ducted,heat_pump,2610,USD,2022,EIA updated buildings sector equipment costs 2023 (total installed 6880 minus retail 4270),https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf
+switching_natural_gas_furnace_to_ashp_mountain,heat_pump,1264,USD,2022,EIA residential fuel switching costs March 2026 Mountain division,https://www.eia.gov/analysis/studies/buildings/
+switching_fuel_oil_furnace_to_ashp_mountain,heat_pump,2525,USD,2022,EIA residential fuel switching costs March 2026 Mountain division,https://www.eia.gov/analysis/studies/buildings/
+switching_propane_furnace_to_ashp_mountain,heat_pump,2190,USD,2022,EIA residential fuel switching costs March 2026 Mountain division,https://www.eia.gov/analysis/studies/buildings/
+switching_electric_furnace_to_ashp_mountain,heat_pump,1114,USD,2022,EIA residential fuel switching costs March 2026 Mountain division,https://www.eia.gov/analysis/studies/buildings/
+switching_wood_stove_to_ashp_mountain,heat_pump,6429,USD,2022,EIA residential fuel switching costs March 2026 Mountain division,https://www.eia.gov/analysis/studies/buildings/
+ashp_life_years,heat_pump,15.3,years,2022,EIA updated buildings sector equipment costs 2023,https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf
+remdb_ashp_ducted_retail_per_ton_low,heat_pump,639.168,USD per ton,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_ashp_ducted_retail_per_ton_mid,heat_pump,1065.28,USD per ton,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_ashp_ducted_retail_per_seer_low,heat_pump,356.844,USD per SEER1,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_ashp_ducted_retail_per_seer_mid,heat_pump,594.74,USD per SEER1,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_ashp_ducted_retail_intercept_low,heat_pump,-1374.6,USD,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_ashp_ducted_retail_intercept_mid,heat_pump,-2291,USD,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_ashp_ducted_installation_multiplier,heat_pump,1.5,ratio,2023,REMDB machine readable file 2024-12-23 and guidance document,https://data.openei.org/submissions/8336
+remdb_ashp_ducted_retrofit_adder,heat_pump,-1384,USD,2023,REMDB machine readable file 2024-12-23 (new circuit of fuel substitution projects),https://data.openei.org/submissions/8336
+remdb_pv_retail_per_watt_low,pv,1.127,USD per watt,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_pv_retail_per_watt_mid,pv,2.2,USD per watt,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_pv_retail_per_watt_high,pv,3.923,USD per watt,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_pv_installation_multiplier,pv,2.022,ratio,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+pv_life_years,pv,30,years,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_attic_loose_fill_per_r_mid,envelope,0.017857,USD per sqft per R,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_attic_loose_fill_intercept_low,envelope,0.137,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_attic_loose_fill_intercept_mid,envelope,0.136,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_attic_loose_fill_intercept_high,envelope,0.617,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_attic_loose_fill_retrofit_multiplier,envelope,1.8060413354531,ratio,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_wall_loose_fill_per_r_mid,envelope,0.00704,USD per sqft per R,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_wall_loose_fill_intercept_low,envelope,0.156,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_wall_loose_fill_intercept_mid,envelope,0.279,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_wall_loose_fill_intercept_high,envelope,0.956,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_wall_loose_fill_retrofit_multiplier,envelope,1.8099173553719006,ratio,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_air_sealing_per_reduction_mid,envelope,0.867979,USD per sqft per unit of reduction,2023,REMDB machine readable file 2024-12-23 (reduction above 40 percent),https://data.openei.org/submissions/8336
+remdb_air_sealing_intercept_low,envelope,0.252,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_air_sealing_intercept_mid,envelope,0.298,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_air_sealing_intercept_high,envelope,0.875,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_duct_sealing_per_reduction_mid,envelope,0.298588,USD per sqft per unit of reduction,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_duct_sealing_intercept_low,envelope,0.196,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_duct_sealing_intercept_mid,envelope,0.376,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_duct_sealing_intercept_high,envelope,0.745,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_air_sealing_under40_per_reduction_mid,envelope,0.894236,USD per sqft per unit of reduction,2023,REMDB machine readable file 2024-12-23 (reduction below 40 percent),https://data.openei.org/submissions/8336
+remdb_air_sealing_under40_intercept_low,envelope,0.14,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_air_sealing_under40_intercept_mid,envelope,0.227,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+remdb_air_sealing_under40_intercept_high,envelope,0.458,USD per sqft,2023,REMDB machine readable file 2024-12-23,https://data.openei.org/submissions/8336
+switching_natural_gas_boiler_to_ashp_mountain,heat_pump,4643,USD,2022,EIA residential fuel switching costs March 2026 Mountain division,https://www.eia.gov/analysis/studies/buildings/
+switching_fuel_oil_boiler_to_ashp_mountain,heat_pump,5910,USD,2022,EIA residential fuel switching costs March 2026 Mountain division,https://www.eia.gov/analysis/studies/buildings/
+switching_electric_unit_heater_to_ashp_mountain,heat_pump,4452,USD,2022,EIA residential fuel switching costs March 2026 Mountain division,https://www.eia.gov/analysis/studies/buildings/
+ashp_size_min_tons,heat_pump,1.5,tons,2023,REMDB machine readable file 2024-12-23 (lower bound of the ducted heat pump regression),https://data.openei.org/submissions/8336
+ashp_size_max_tons,heat_pump,5,tons,2023,REMDB machine readable file 2024-12-23 (upper bound of the ducted heat pump regression),https://data.openei.org/submissions/8336
+hp_reference_cost_low,heat_pump,6600,USD,2023,Rewiring America 2024 median of a single zone ductless unit (secondary source; lowest value of the sources),https://www.rewiringamerica.org/electrification-costs-estimates
+hp_reference_cost_central,heat_pump,12200,USD,2023,Median of the sources: Rewiring America 6600; EIA with switching 8585; Consumer Reports survey 12200; NREL REMDB 13355; NREL cold climate heat pump report 13500 (project cost of a 3 ton ducted unit replacing a furnace),https://data.openei.org/submissions/8336
+hp_reference_cost_high,heat_pump,20000,USD,2023,Upper end of the 7000 to 20000 range of project costs of the NREL report on cold climate heat pumps in the weatherization program (Desai and Wu 2022),https://docs.nlr.gov/docs/fy22osti/83290.pdf
+envelope_life_years,envelope,30,years,2023,Horizon of 30 years decided by the author because the REMDB machine readable file gives the life of the building (999) for insulation and sealing,https://data.openei.org/submissions/8336
+remdb_duct_insulation_per_r_mid,envelope,0.163885,USD per sqft per R,2023,REMDB machine readable file 2024-12-23 (duct insulation row; R-value of the insulation installed),https://data.openei.org/submissions/8336
+remdb_duct_insulation_intercept_low,envelope,0.156496,USD per sqft,2023,REMDB machine readable file 2024-12-23 (duct insulation row; R-value of the insulation installed),https://data.openei.org/submissions/8336
+remdb_duct_insulation_intercept_mid,envelope,1.169445,USD per sqft,2023,REMDB machine readable file 2024-12-23 (duct insulation row; R-value of the insulation installed),https://data.openei.org/submissions/8336
+remdb_duct_insulation_intercept_high,envelope,2.463614,USD per sqft,2023,REMDB machine readable file 2024-12-23 (duct insulation row; R-value of the insulation installed),https://data.openei.org/submissions/8336
+remdb_duct_insulation_retrofit_multiplier,envelope,3.58,ratio,2023,REMDB machine readable file 2024-12-23 (duct insulation row; R-value of the insulation installed),https://data.openei.org/submissions/8336
+remdb_central_ac_retail_per_ton_low,air_conditioner,196.966095,USD per ton,2023,"REMDB machine readable file 2024-12-23 (Air Conditioner, centrally ducted)",https://data.openei.org/submissions/8336
+remdb_central_ac_retail_per_ton_mid,air_conditioner,328.276825,USD per ton,2023,"REMDB machine readable file 2024-12-23 (Air Conditioner, centrally ducted)",https://data.openei.org/submissions/8336
+remdb_central_ac_retail_per_ton_high,air_conditioner,459.587555,USD per ton,2023,"REMDB machine readable file 2024-12-23 (Air Conditioner, centrally ducted)",https://data.openei.org/submissions/8336
+remdb_central_ac_retail_per_seer_low,air_conditioner,356.844,USD per SEER1,2023,"REMDB machine readable file 2024-12-23 (Air Conditioner, centrally ducted; coefficient taken from the heat pump regression)",https://data.openei.org/submissions/8336
+remdb_central_ac_retail_per_seer_mid,air_conditioner,594.74,USD per SEER1,2023,"REMDB machine readable file 2024-12-23 (Air Conditioner, centrally ducted; coefficient taken from the heat pump regression)",https://data.openei.org/submissions/8336
+remdb_central_ac_retail_per_seer_high,air_conditioner,832.636,USD per SEER1,2023,"REMDB machine readable file 2024-12-23 (Air Conditioner, centrally ducted; coefficient taken from the heat pump regression)",https://data.openei.org/submissions/8336
+remdb_central_ac_retail_intercept_low,air_conditioner,-3533.36167,USD,2023,"REMDB machine readable file 2024-12-23 (Air Conditioner, centrally ducted)",https://data.openei.org/submissions/8336
+remdb_central_ac_retail_intercept_mid,air_conditioner,-5888.936117,USD,2023,"REMDB machine readable file 2024-12-23 (Air Conditioner, centrally ducted)",https://data.openei.org/submissions/8336
+remdb_central_ac_retail_intercept_high,air_conditioner,-8244.510564,USD,2023,"REMDB machine readable file 2024-12-23 (Air Conditioner, centrally ducted)",https://data.openei.org/submissions/8336
+remdb_central_ac_installation_multiplier,air_conditioner,1.5,ratio,2023,REMDB machine readable file 2024-12-23 (ratio of installed to retail cost assumed by the database from industry conversations),https://data.openei.org/submissions/8336
+central_ac_size_min_tons,air_conditioner,1.5,tons,2023,REMDB machine readable file 2024-12-23 (lower bound of the central air conditioner regression),https://data.openei.org/submissions/8336
+central_ac_size_max_tons,air_conditioner,5,tons,2023,REMDB machine readable file 2024-12-23 (upper bound of the central air conditioner regression),https://data.openei.org/submissions/8336
+central_ac_seer_min,air_conditioner,13,SEER1,2023,REMDB machine readable file 2024-12-23 (lower bound of the central air conditioner regression),https://data.openei.org/submissions/8336
+central_ac_seer_max,air_conditioner,24,SEER1,2023,REMDB machine readable file 2024-12-23 (upper bound of the central air conditioner regression),https://data.openei.org/submissions/8336
+central_ac_life_years,air_conditioner,22.3333333,years,2023,"REMDB machine readable file 2024-12-23 (Air Conditioner, centrally ducted)",https://data.openei.org/submissions/8336
+central_ac_size_intercept_tons,air_conditioner,1.074,tons,2018,"Straight-line fit of the cooling capacity on the floor area of the 2818 central air conditioners of the modeled Utah dwellings (ResStock 2025 release 1; analysis/53_ac_size_rule.py)",https://data.openei.org/submissions/comstock_resstock/
+central_ac_size_per_1000sqft_tons,air_conditioner,0.5442,tons per 1000 sqft,2018,"Straight-line fit of the cooling capacity on the floor area of the 2818 central air conditioners of the modeled Utah dwellings (ResStock 2025 release 1; analysis/53_ac_size_rule.py)",https://data.openei.org/submissions/comstock_resstock/

@@ -1,0 +1,10 @@
+year,case,technology,rate,term_years,principal_markup,source,evidence_url
+2018,mortgage,heat_pump;envelope;air_conditioner,0.04545,30,0,Freddie Mac Primary Mortgage Market Survey annual mean,https://www.freddiemac.com/pmms
+2023,mortgage,heat_pump;envelope;air_conditioner,0.06807,30,0,Freddie Mac Primary Mortgage Market Survey annual mean,https://www.freddiemac.com/pmms
+2026,mortgage,heat_pump;envelope;air_conditioner,0.06587,30,0,Freddie Mac Primary Mortgage Market Survey mean of January to October,https://www.freddiemac.com/pmms
+2018,personal_loan,heat_pump;envelope;air_conditioner,0.10315,2,0,Federal Reserve G.19 24-month personal loans quarterly mean,https://www.federalreserve.gov/releases/g19/HIST/cc_hist_tc_levels.html
+2023,personal_loan,heat_pump;envelope;air_conditioner,0.1187,2,0,Federal Reserve G.19 24-month personal loans quarterly mean,https://www.federalreserve.gov/releases/g19/HIST/cc_hist_tc_levels.html
+2026,personal_loan,heat_pump;envelope;air_conditioner,0.11707,2,0,Federal Reserve G.19 24-month personal loans mean of the first three quarters,https://www.federalreserve.gov/releases/g19/HIST/cc_hist_tc_levels.html
+,solar_loan_low,pv,0.01,25,0,Consumer Financial Protection Bureau issue spotlight on solar financing 2024 (lowest stated APR and longest term),https://www.consumerfinance.gov/data-research/research-reports/issue-spotlight-solar-financing/
+,solar_loan_high,pv,0.07,8,0.30,Consumer Financial Protection Bureau issue spotlight on solar financing 2024 (highest stated APR and shortest term; fees raise principal by 30 percent or more),https://www.consumerfinance.gov/data-research/research-reports/issue-spotlight-solar-financing/
+,usda_504,heat_pump;envelope;air_conditioner,0.01,20,0,USDA Rural Development Utah section 504 repair loans,https://www.rd.usda.gov/programs-services/single-family-housing-programs/single-family-housing-repair-loans-grants/ut

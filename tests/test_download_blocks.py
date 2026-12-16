@@ -77,3 +77,43 @@ def test_download_block_relationship_extracts_the_text_file(tmp_path, monkeypatc
     (path,) = dl.download_block_relationship(tmp_path, ["49"])
     assert path.name == "tab2010_tab2020_st49_ut.txt"
     assert path.read_text().startswith("STATE_2010")
+
+
+def test_download_block_assignment_extracts_the_text_file(tmp_path, monkeypatch):
+    def fake_download(url, dest, overwrite=False, **kwargs):
+        assert url.endswith("BlockAssign_ST49_UT.zip")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(dest, "w") as zf:
+            zf.writestr("BlockAssign_ST49_UT_INCPLACE_CDP.txt", "BLOCKID|PLACEFP|")
+        return dest
+
+    monkeypatch.setattr(dl, "download_file", fake_download)
+    (path,) = dl.download_block_assignment(tmp_path, ["UT"])
+    assert path.name == "BlockAssign_ST49_UT_INCPLACE_CDP.txt"
+
+
+def test_download_block_geometry_returns_the_shapefile(tmp_path, monkeypatch):
+    def fake_download(url, dest, overwrite=False, **kwargs):
+        assert url.endswith("tl_2020_49_tabblock20.zip")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(dest, "w") as zf:
+            zf.writestr("tl_2020_49_tabblock20.shp", "x")
+            zf.writestr("tl_2020_49_tabblock20.dbf", "x")
+        return dest
+
+    monkeypatch.setattr(dl, "download_file", fake_download)
+    (path,) = dl.download_block_geometry(tmp_path, ["49"])
+    assert path.name == "tl_2020_49_tabblock20.shp"
+
+
+def test_download_gazetteer_places_uses_the_state_code(tmp_path, monkeypatch):
+    seen = []
+
+    def fake_download(url, dest, overwrite=False, **kwargs):
+        seen.append((url, dest.name))
+        return dest
+
+    monkeypatch.setattr(dl, "download_file", fake_download)
+    dl.download_gazetteer_places(tmp_path, ["UT"])
+    assert seen[0][0].endswith("2020_gaz_place_49.txt")
+    assert seen[0][1] == "2020_gaz_place_49.txt"

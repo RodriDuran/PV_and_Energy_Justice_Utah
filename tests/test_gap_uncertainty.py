@@ -624,3 +624,39 @@ def test_the_composition_band_adds_one_number_per_tract_and_simulation():
     assert np.allclose(both["all"], both["Owner"])
     with pytest.raises(ValueError, match="every quantity"):
         gu.add_composition_draws(out, shift.rename(columns={"gap_cooling": "x"}))
+
+
+def test_climate_exponent_raises_the_ratio_of_the_chosen_quantity_only():
+    out = _run(
+        resample=False,
+        climate_corrected=["cur_cooling", "norm_cooling"],
+        climate_exponents={"cur_cooling": 0.5},
+        derived={"norm_cooling": ("cur_cooling", "gap_cooling")},
+    )
+    cell = out[(out.GEOID == T1) & (out.group == "Owner")].iloc[0]
+    assert cell["cur_cooling"] == pytest.approx(10.0 * (1.2 / 1.1) ** 0.5)
+    assert cell["gap_cooling"] == pytest.approx(5.0)
+
+
+def test_an_exponent_of_one_keeps_the_ratio():
+    plain = _run(resample=False, climate_corrected=["cur_cooling"])
+    same = _run(
+        resample=False,
+        climate_corrected=["cur_cooling"],
+        climate_exponents={"cur_cooling": 1.0},
+    )
+    pd.testing.assert_frame_equal(plain, same)
+
+
+def test_a_pair_of_exponents_acts_by_colder_or_warmer_tract():
+    # cooling line a=1, b=1; T1 has 200 degree days and T2 100 against a station of
+    # 100: T1 is warmer than the station (ratio above one), T2 equal (ratio one).
+    out = _run(
+        resample=False,
+        climate_corrected=["cur_cooling"],
+        climate_exponents={"cur_cooling": (3.0, 0.5)},
+    )
+    cell = out[(out.GEOID == T1) & (out.group == "Owner")].iloc[0]
+    assert cell["cur_cooling"] == pytest.approx(10.0 * (1.2 / 1.1) ** 0.5)
+    same = out[(out.GEOID == T2) & (out.group == "Owner")].iloc[0]
+    assert same["cur_cooling"] == pytest.approx(10.0)

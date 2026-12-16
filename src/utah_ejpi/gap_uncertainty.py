@@ -328,6 +328,28 @@ def shrink_draws(
     return out
 
 
+def _apply_climate_exponent(
+    ratio: np.ndarray, exponent: float | tuple[float, float], use: str
+) -> np.ndarray:
+    """Raise the ratio of the climate line to an exponent, or to a cold and a warm one.
+
+    A tract is colder than the station of the dwelling when its ratio is above one
+    for heating and below one for cooling.
+
+    Examples
+    --------
+    >>> _apply_climate_exponent(np.array([0.5, 2.0]), (2.0, 1.0), "cooling").tolist()
+    [0.25, 2.0]
+    >>> _apply_climate_exponent(np.array([0.5, 2.0]), 0.5, "heating").round(3).tolist()
+    [0.707, 1.414]
+    """
+    if np.isscalar(exponent):
+        return ratio**exponent
+    cold, warm = exponent
+    colder = ratio < 1.0 if use == "cooling" else ratio > 1.0
+    return np.where(colder, ratio**cold, ratio**warm)
+
+
 def simulate_tract_quantities(
     weights: pd.DataFrame,
     donors: pd.DataFrame,
@@ -351,6 +373,7 @@ def simulate_tract_quantities(
     composition_shift: pd.DataFrame | None = None,
     climate_additive: Mapping[str, AdditiveSlope] | None = None,
     derived: Mapping[str, tuple[str, str]] | None = None,
+    climate_exponents: Mapping[str, float | tuple[float, float]] | None = None,
 ) -> pd.DataFrame:
     """Simulate the mean per dwelling of dwelling-level quantities in every tract.
 
@@ -425,6 +448,13 @@ def simulate_tract_quantities(
         degree days of the tract are kept inside the range of the fit. The slope is
         drawn in every simulation from its variance. A quantity cannot be in this
         mapping and in ``climate_corrected``.
+    climate_exponents : mapping of str to float or (float, float), optional
+        For the quantities named that are in ``climate_corrected``, the ratio of the
+        climate line is raised to this exponent before it multiplies the value (the
+        quantity responds less, or more, to the climate than the energy of the
+        dwelling does). A pair gives one exponent for the tracts colder than the
+        station of the dwelling and another for the warmer ones. Quantities not named
+        keep the ratio as it is.
     derived : mapping of str to tuple of str, optional
         Quantities that are the sum of two others, as ``{"norm": ("current",
         "gap")}``. In every simulation they are set to the sum of the two others after
@@ -470,6 +500,7 @@ def simulate_tract_quantities(
     if zone_effect_sd is not None and zone_of is None:
         raise ValueError("zone_effect_sd needs zone_of.")
     additive = dict(climate_additive or {})
+    exponents = dict(climate_exponents or {})
     if set(additive) & set(climate_corrected):
         raise ValueError("A quantity cannot have both climate corrections.")
     if not set(additive) <= set(quantities.columns):
@@ -589,7 +620,10 @@ def simulate_tract_quantities(
                 a, b = coef[use][:, 0][None, :], coef[use][:, 1][None, :]
                 line_t = np.clip(a + b * dd_t[use][:, None], 0.0, None)
                 line_s = a + b * dd_s[use][:, None]
-                row_value = values[name][:, None] * (line_t / line_s)
+                ratio = line_t / line_s
+                if name in exponents:
+                    ratio = _apply_climate_exponent(ratio, exponents[name], use)
+                row_value = values[name][:, None] * ratio
             elif name in additive:
                 fit = additive[name]
                 slope = fit.slope + np.sqrt(fit.variance) * rng.standard_normal(size)
@@ -686,6 +720,7 @@ def known_population_quantities(
     additive_candidates: Collection[str] = (),
     derived: Mapping[str, tuple[str, str]] | None = None,
     shrink_weights: Mapping[str, tuple[float, float]] | None = None,
+    climate_exponents: Mapping[str, float | tuple[float, float]] | None = None,
 ) -> pd.DataFrame:
     """Estimate each PUMA or county of ResStock without its own dwellings.
 
@@ -731,6 +766,10 @@ def known_population_quantities(
         For each quantity named, the weight and its standard deviation of
         :class:`Shrinkage`; the anchor of each unit is the mean of the dwellings
         outside it. Applied in every estimate.
+    climate_exponents : mapping of str to float, optional
+        Exponent of the ratio of the climate line for the quantities named, as in
+        :func:`simulate_tract_quantities`; applied in every estimate with the
+        climate correction.
     additive_candidates : collection of str
         Quantities for which the correction with their own slope of the degree days
         (see :func:`utah_ejpi.energy_requirement.fit_additive_slope`, fitted without
@@ -863,6 +902,7 @@ def known_population_quantities(
                 fits["heating"],
                 fits["cooling"],
                 climate_corrected=corrected,
+                climate_exponents=climate_exponents,
                 n_draws=n_draws,
                 seed=seed,
                 transfer_tau=transfer_tau,

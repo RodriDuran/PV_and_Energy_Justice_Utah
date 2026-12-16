@@ -23,6 +23,18 @@ in Utah about 80 minutes with 14 processes for 4 shifts.
 
 Section B. Comparison with the prediction, for the annual energy used today, the
 normative energy and the gap, and for the hourly shape.
+
+Section C. Amplitude of the correction. For each of the energy used today and the gap,
+of heating and of cooling, the exponent of the factor of the line that best reproduces
+the simulated change (``utah_ejpi.climate_response``): one exponent (M1) or one for the
+colder and one for the warmer years (M2), compared with the factor as it is (M0)
+leaving one county out at a time. The rule of adoption was fixed before fitting
+(``docs/metodo.md``): M1 if its error out of the sample, added over the shifts of -4,
+-2, +2 and +4 degrees, is at least 20 % lower than that of M0 and not higher at
+-2, +2 and +4; M2 instead of M1 only if it lowers the error another 10 %; otherwise M0.
+The shifts of -6 and -8 degrees are not fitted: they are an extrapolation that is
+reported. Writes ``climate_response_<state>.csv`` and
+``climate_response_exponents_<state>.csv``.
 """
 
 import logging
@@ -37,6 +49,7 @@ import pandas as pd
 import climate_fit
 import config
 import resimulation_tools as tools
+from utah_ejpi import climate_response as cr
 from utah_ejpi import hourly
 from utah_ejpi import resimulation as rs
 
@@ -297,6 +310,165 @@ def shape_check(weights: pd.Series) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+RULE_SHIFTS = (-4.0, -2.0, 2.0, 4.0)
+RESPONSE_QUANTITIES = (
+    "heating_current",
+    "cooling_current",
+    "heating_gap",
+    "cooling_gap",
+)
+
+
+def _weighted_error(rows: pd.DataFrame, column: str) -> float:
+    """Mean absolute error of the factor weighted by base energy and weight."""
+    keep = rows[column].notna() & (rows["base"] > 0)
+    weight = (rows["base"] * rows["weight"])[keep]
+    return float((rows.loc[keep, column] * weight).sum() / weight.sum())
+
+
+def _meets_rule(errors_zero: dict, errors: dict) -> bool:
+    """Check the rule of adoption of a model against the factor as it is."""
+    total_zero = sum(errors_zero[d] for d in RULE_SHIFTS)
+    total = sum(errors[d] for d in RULE_SHIFTS)
+    not_worse = all(errors[d] <= errors_zero[d] for d in (-2.0, 2.0, 4.0))
+    return total <= 0.8 * total_zero and not_worse
+
+
+def _choose(errors: dict) -> str:
+    """Model adopted by the rule of adoption for one kind of error."""
+    passes = {m: _meets_rule(errors["M0"], errors[m]) for m in ("M1", "M2")}
+    total = {m: sum(errors[m][d] for d in RULE_SHIFTS) for m in errors}
+    if passes["M1"] and passes["M2"]:
+        return "M2" if total["M2"] <= 0.9 * total["M1"] else "M1"
+    if passes["M1"]:
+        return "M1"
+    if passes["M2"]:
+        return "M2"
+    return "M0"
+
+
+def section_c_response_fit() -> None:
+    """Fit and test the amplitude of the correction, with the rule of adoption."""
+    table = pd.read_csv(TABLES / f"climate_shift_by_dwelling_{STATE}.csv")
+    county = pd.read_parquet(
+        config.RAW
+        / "resstock"
+        / "2025_amy2018_release_1"
+        / f"metadata_annual_{STATE}"
+        / f"{config.STATE}_upgrade0.parquet",
+        columns=["bldg_id", "in.county"],
+    ).rename(columns={"bldg_id": "building_id", "in.county": "county"})
+    table = table.merge(county, on="building_id", how="left")
+    rows, exponents = [], []
+    for quantity in RESPONSE_QUANTITIES:
+        sample = table[(table["quantity"] == quantity) & (table["weight"] > 0)]
+        sample = sample[sample["shift"].isin(RULE_SHIFTS)].reset_index(drop=True)
+        one = cr.leave_group_out_error(sample, sample["county"], two_exponents=False)
+        two = cr.leave_group_out_error(sample, sample["county"], two_exponents=True)
+        errors = {"M0": {}, "M1": {}, "M2": {}}
+        for shift in RULE_SHIFTS:
+            for label, frame, column in (
+                ("M0", one, "error_current"),
+                ("M1", one, "error_fitted"),
+                ("M2", two, "error_fitted"),
+            ):
+                part = frame[frame["shift"] == shift]
+                errors[label][shift] = _weighted_error(part, column)
+        totals = {"M0": {}, "M1": {}, "M2": {}}
+        for shift in RULE_SHIFTS:
+            for label, frame, column in (
+                ("M0", one, "predicted_factor"),
+                ("M1", one, "factor_fitted"),
+                ("M2", two, "factor_fitted"),
+            ):
+                part = frame[frame["shift"] == shift]
+                totals[label][shift] = cr.weighted_total_error(part, column)
+        chosen_per_dwelling = _choose(errors)
+        chosen = _choose(totals)
+        for label in ("M0", "M1", "M2"):
+            for shift in RULE_SHIFTS:
+                rows.append(
+                    {
+                        "quantity": quantity,
+                        "model": label,
+                        "shift": shift,
+                        "mean_abs_error_out_of_sample": errors[label][shift],
+                        "weighted_total_error_out_of_sample": totals[label][shift],
+                        "chosen": chosen,
+                        "chosen_per_dwelling": chosen_per_dwelling,
+                    }
+                )
+        fit = {
+            "M1": cr.fit_exponent(
+                sample["base"],
+                sample["simulated"],
+                sample["predicted_factor"],
+                sample["weight"],
+            )
+        }
+        for sign, name in ((-1.0, "cold"), (1.0, "warm")):
+            part = sample[np.sign(sample["shift"]) == sign]
+            fit[name] = cr.fit_exponent(
+                part["base"],
+                part["simulated"],
+                part["predicted_factor"],
+                part["weight"],
+            )
+        # extrapolation to the colder shifts that are not in the fit
+        extra = table[
+            (table["quantity"] == quantity)
+            & table["shift"].isin([-6.0, -8.0])
+            & (table["weight"] > 0)
+        ].copy()
+        for shift, part in extra.groupby("shift"):
+            ratio = part["simulated"] / part["base"].where(part["base"] > 0)
+            part = part.assign(
+                error_current=(ratio - part["predicted_factor"]).abs(),
+                error_cold=(
+                    ratio - cr.apply_exponent(part["predicted_factor"], fit["cold"])
+                ).abs(),
+                error_one=(
+                    ratio - cr.apply_exponent(part["predicted_factor"], fit["M1"])
+                ).abs(),
+            )
+            for label, column in (
+                ("M0", "error_current"),
+                ("M1", "error_one"),
+                ("M2", "error_cold"),
+            ):
+                rows.append(
+                    {
+                        "quantity": quantity,
+                        "model": label,
+                        "shift": shift,
+                        "mean_abs_error_out_of_sample": _weighted_error(part, column),
+                        "chosen": chosen,
+                        "chosen_per_dwelling": chosen_per_dwelling,
+                    }
+                )
+        exponents.append(
+            {
+                "quantity": quantity,
+                "exponent_one": fit["M1"],
+                "exponent_colder": fit["cold"],
+                "exponent_warmer": fit["warm"],
+                "chosen": chosen,
+                "chosen_per_dwelling": chosen_per_dwelling,
+            }
+        )
+        logging.info(
+            "%s: chosen %s (per dwelling: %s), exponents %s",
+            quantity,
+            chosen,
+            chosen_per_dwelling,
+            fit,
+        )
+    pd.DataFrame(rows).to_csv(TABLES / f"climate_response_{STATE}.csv", index=False)
+    pd.DataFrame(exponents).to_csv(
+        TABLES / f"climate_response_exponents_{STATE}.csv", index=False
+    )
+
+
 def dwelling_weights() -> pd.Series:
     """Dwellings of the state that each donor dwelling stands for."""
     weights = pd.read_csv(
@@ -367,3 +539,4 @@ def run() -> None:
 
 if __name__ == "__main__":
     run()
+    section_c_response_fit()

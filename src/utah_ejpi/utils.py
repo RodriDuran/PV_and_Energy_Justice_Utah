@@ -24,6 +24,7 @@ __all__ = [
     "CONTRACTS",
     "TableContract",
     "coefficient_of_variation",
+    "confidence_class",
     "cv_quality",
     "interval_coverage",
     "moe_proportion",
@@ -491,7 +492,7 @@ CONTRACTS: dict[str, TableContract] = {
             _check_nonnegative("weight"),
             _check_levels(
                 "source_level",
-                ("puma", "county", "similar_climate_puma", "nearest_vintage"),
+                ("puma", "county", "similar_climate_puma", "nearest_vintage", "state"),
             ),
         ),
     ),
@@ -600,6 +601,61 @@ CONTRACTS: dict[str, TableContract] = {
         ),
     ),
 }
+
+
+def confidence_class(
+    table: pd.DataFrame,
+    low_thresholds: dict[str, float],
+    medium_thresholds: dict[str, float],
+) -> pd.Series:
+    """Classify each row (a tract) as high, medium or low confidence.
+
+    A row is ``"low"`` when any of the columns named in ``low_thresholds`` reaches
+    its value, ``"medium"`` when it is not low and any column of
+    ``medium_thresholds`` reaches its value, and ``"high"`` otherwise. A missing
+    value never triggers a class, so a tract is not downgraded for lack of data;
+    use a separate indicator for that.
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        One row per tract with the numeric columns named in the thresholds.
+    low_thresholds, medium_thresholds : dict of str to float
+        Column name and the value from which the column marks the class.
+
+    Returns
+    -------
+    pandas.Series
+        Ordered categorical (``"high"`` < ``"medium"`` < ``"low"`` in confidence
+        order high, medium, low) with the index of ``table``.
+
+    Raises
+    ------
+    KeyError
+        If a column of the thresholds is not in ``table``.
+
+    Examples
+    --------
+    >>> t = pd.DataFrame({"cv": [0.02, 0.07, 0.30], "rural": [0.0, 0.8, 0.1]})
+    >>> confidence_class(t, {"cv": 0.20}, {"cv": 0.05, "rural": 0.5}).tolist()
+    ['high', 'medium', 'low']
+    """
+    missing = [c for c in {**low_thresholds, **medium_thresholds} if c not in table]
+    if missing:
+        raise KeyError(f"columns not in the table: {missing}")
+    low = pd.Series(False, index=table.index)
+    for column, value in low_thresholds.items():
+        low |= table[column] >= value
+    medium = pd.Series(False, index=table.index)
+    for column, value in medium_thresholds.items():
+        medium |= table[column] >= value
+    out = pd.Series("high", index=table.index, dtype="object")
+    out[medium & ~low] = "medium"
+    out[low] = "low"
+    return pd.Series(
+        pd.Categorical(out, categories=["high", "medium", "low"], ordered=True),
+        index=table.index,
+    )
 
 
 def validate_table(

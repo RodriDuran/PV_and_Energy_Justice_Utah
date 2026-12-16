@@ -10,11 +10,14 @@ The study is run for Utah first. Every method is chosen to work for any state of
 United States; the parts validated only in Utah are flagged in the documentation of
 each function.
 
-> **Status.** Work in progress. The energy block (what each tract needs to heat and
-> cool its dwellings to a normative standard, how much more than it uses today, and
-> the electricity of a heat pump that would supply it) is implemented, tested and run
-> for Utah. Energy poverty, rooftop solar and the justice index are not implemented.
-> No license has been chosen yet.
+> **Status.** Work in progress. Implemented, tested and run for Utah: the energy block
+> (what each tract needs to heat and cool its dwellings to a normative standard, how much
+> more than it uses today, and the electricity of a heat pump that would supply it), the
+> cost of the energy and the energy burden of the households, rooftop solar potential,
+> the entry cost, yearly balance and benefit/neutral/cost label of heat pumps, envelope
+> improvements, panels and heat pump with envelope together, and access to credit by
+> tract. The recognition and procedural dimensions and the justice index are not yet
+> implemented. No license has been chosen yet.
 
 ## What it estimates
 
@@ -52,24 +55,35 @@ tests/           pytest tests on small synthetic samples; no Internet needed
 | `uncertainty`, `gap_uncertainty` | Simulations by tract with the donors resampled |
 | `comfort_gap`, `resimulation` | Normative thermostat, activity windows, edits of the EnergyPlus models |
 | `heat_pump` | Efficiency curve of the heat pump and its electricity |
+| `end_use_monthly`, `energy_cost`, `household_cost`, `service_territory` | Monthly energy by end use; tariffs, utility territories and the cost of the energy |
+| `household_aid`, `household_tax`, `export_credit` | Aid to low-income households, household tax that limits the credits, rules for panel surplus |
+| `justice_distributive`, `smoothing`, `energy_insecurity` | Energy load of the households, smoothing of small tracts, reported energy insecurity |
+| `justice_recognition` | Recognition: non-energy deprivation of the households |
+| `rooftop_pv` | Rooftop panel potential and generation by dwelling |
+| `expected_year`, `climate_response` | Expected year 2026 and response of the energy to the climate |
+| `investment_cost`, `hpxml_combine`, `tract_label`, `credit_access` | Entry cost of the improvements, heat pump with envelope in one home file, benefit/neutral/cost label, access to credit |
 | `validation`, `utils` | Comparisons with independent data; shared helpers |
 | `download` | Download of the raw data sources |
 
-Analysis scripts, to be run from the project root in this order:
+Analysis scripts, to be run from the project root in numerical order (the docstring of
+each script says what it needs, which flag enables it and what it writes; the
+dependencies and times are in the method report):
 
-| Script | Output |
+| Scripts | Output |
 | --- | --- |
 | `01_download_data.py` | Raw data enabled in `config.py` |
-| `02_housing_stock.py` | Link tracts to ResStock, degree days |
-| `03_energy_requirement.py` | Annual energy and hourly profiles of the tracts |
-| `04_reweighting.py` | Dwelling weights fitted to several Census tables |
-| `05_uncertainty.py` | Simulations of the energy of each tract |
-| `06_resimulation.py` | Normative thermostat and simulation of every donor dwelling |
-| `07_gap_by_tract.py` | Gap and heat pump electricity by tract, with intervals |
-| `08_sensitivities.py` | Sensitivity to the thermostat parameters and to evaporative coolers |
-| `09_gap_profiles.py` | Hourly profiles of the gap by tract |
-| `10_climate_shift.py` | Physical test of the climate correction |
+| `02` to `05` | Link of tracts to ResStock, annual energy, reweighting, uncertainty |
+| `06` to `10` | Normative thermostat and re-simulation, gap by tract, sensitivities, hourly profiles, climate test |
+| `11`, `12` | Utility and tariff of each tract; cost of the energy |
 | `13_validation.py` | Validation against Census, survey and utility data |
+| `14` to `19` | Income calibration, energy burden, comfort, scenarios, energy insecurity, energy load |
+| `20` to `26` | Rooftop panels, smoothing, snow, aid, bills with panels, expected year 2026 |
+| `27` to `33` | Installation and entry cost, yearly balance, household tax, tract labels and their sensitivity |
+| `34` to `36`, `40` | Heat pump with envelope: pilot, full run, balance and hourly series |
+| `37`, `38` | Access to credit by tract; results by tenure |
+| `39` | Recognition: non-energy deprivation |
+| `41`, `42` | Sensitivity to the loan terms; sensitivity of the assumptions |
+| `43` to `46` | Every version of every dwelling at the current and the normative thermostat; saving of the bill of each measure with the exact tariff; panels that feed the dwelling with the envelope and the heat pump; energy load of the tracts after each scenario and relief (`archive_models.py` lists the model files with their checksums) |
 
 ## Installation
 
@@ -99,7 +113,9 @@ All have national coverage. American Community Survey 5-year estimates 2020 to 2
 (with margins of error), Census TIGER/Line geography and 2010 to 2020 relationship
 files, NREL ResStock 2025 release 1 (weather year 2018), PRISM climate grids, the
 Residential Energy Consumption Survey 2020, EIA sales totals, LEAD tool (Department
-of Energy) and the American Time Use Survey. The catalog of every variable, its
+of Energy), the American Time Use Survey, the public home improvement loan
+applications of the Home Mortgage Disclosure Act (access to credit), and, for the heat
+pump with envelope together, OpenStudio and OpenStudio-HPXML. The catalog of every variable, its
 source, universe and verification state is in
 `src/utah_ejpi/data/variable_catalog.csv`. Each method cites its sources in the
 `References` section of its docstring.

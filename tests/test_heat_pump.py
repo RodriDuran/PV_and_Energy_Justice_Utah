@@ -75,3 +75,23 @@ def test_fan_electricity_goes_to_the_dominant_use():
     )
     assert h.tolist() == [3.0, 0.0, 5.0]
     assert c.tolist() == [0.0, 4.0, 0.0]
+
+
+def test_dual_fuel_series_follows_the_heat_pump_only_above_the_switchover():
+    base = pd.DataFrame(
+        {
+            "t_out": [-10.0, 3.0, 4.0, 20.0],
+            "gas": [10.0, 8.0, 6.0, 1.0],
+            "elec": [0.0, 0.0, 0.0, 0.5],
+            "only_base": [1.0, 2.0, 3.0, 4.0],
+        }
+    )
+    pump = pd.DataFrame(
+        {"t_out": [0.0] * 4, "gas": [0.0] * 4, "elec": [4.0, 3.0, 2.0, 1.5]}
+    )
+    out = hp.dual_fuel_series(base, pump, 4.0)
+    assert out["gas"].tolist() == [10.0, 8.0, 0.0, 0.0]
+    assert out["elec"].tolist() == [0.0, 0.0, 2.0, 1.5]
+    assert out["only_base"].tolist() == [1.0, 2.0, 3.0, 4.0]
+    assert out["t_out"].tolist() == base["t_out"].tolist()
+    assert base["gas"].tolist() == [10.0, 8.0, 6.0, 1.0]

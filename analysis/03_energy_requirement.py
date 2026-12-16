@@ -16,6 +16,13 @@ Section C. Hourly profile of every tract, one Parquet file per tract in
 and a check that the sum of the hours is the annual energy of section B. With
 ``config.HOURLY_SHAPE_BY_TEMPERATURE`` the shape of heating and cooling follows
 the hourly temperature of the tract (needs the daily PRISM files of 2018).
+
+Section D. Monthly energy of every modeled dwelling in every tract it serves,
+by fuel and end use, with the same climate factors and shape as section C
+(``data/processed/end_use_monthly_ut.parquet``, behind
+``config.BUILD_END_USE_MONTHLY``), and a check that the weighted mean of the
+dwellings of each tract adds up to the annual heating and cooling of section B.
+It is the input of the bill of each dwelling (``analysis/12_energy_cost.py``).
 """
 
 import logging
@@ -25,6 +32,7 @@ import pandas as pd
 
 import climate_fit
 import config
+from utah_ejpi import end_use_monthly as eum
 from utah_ejpi import energy_requirement as er
 from utah_ejpi import hourly, resstock
 from utah_ejpi.utils import validate_table
@@ -237,9 +245,98 @@ def section_c_hourly_profiles(fitted: dict) -> None:
     )
 
 
+def section_d_end_use_monthly(fitted: dict) -> None:
+    """Monthly energy by fuel and end use of each dwelling in each tract."""
+    dwellings, degree_days = _inputs()
+    interim = config.INTERIM
+    weights = pd.read_csv(
+        interim / f"tract_type_weights_{STATE}.csv", dtype={"GEOID": str}
+    )
+    donors = pd.read_csv(
+        interim / f"tract_type_donors_{STATE}.csv", dtype={"GEOID": str}
+    )
+    weights = weights[weights["weight"] > 0]
+    donors = donors.merge(weights[["GEOID", "tenure", "vintage", "building_type"]])
+    heating, cooling = (
+        fitted[("with_controls", "heating")],
+        fitted[("with_controls", "cooling")],
+    )
+    coefficients = hourly.donor_coefficients(
+        weights, donors, dwellings, degree_days, degree_days, heating, cooling
+    )
+    release = config.RAW / "resstock" / "2025_amy2018_release_1"
+    series = release / f"timeseries_{STATE}_upgrade0"
+    used = dwellings[dwellings["building_id"].isin(coefficients["building_id"])]
+    county_shift = hourly.county_clock_shifts(
+        used.set_index("building_id")["county"], series, release / f"weather_{STATE}"
+    )
+    clock_shift = used.set_index("building_id")["county"].map(county_shift)
+    shape = {}
+    if config.HOURLY_SHAPE_BY_TEMPERATURE:
+        tract_daily, station_daily, station_of = climate_fit.daily_temperatures(
+            dwellings
+        )
+        shape = {
+            "tract_daily_temperature": tract_daily,
+            "station_daily_temperature": station_daily,
+            "dwelling_station": station_of,
+        }
+    wood = dwellings.loc[dwellings["heating_fuel"] == "Wood", "building_id"]
+    monthly = eum.build_dwelling_monthly(
+        coefficients,
+        series,
+        clock_shift,
+        wood_dwellings=set(wood),
+        wood_efficiency=config.WOOD_EFFICIENCY,
+        **shape,
+    )
+    out = config.ROOT / "data" / "processed" / f"end_use_monthly_{STATE}.parquet"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    monthly.to_parquet(out, index=False)
+    logging.info("monthly energy written: %d rows in %s", len(monthly), out)
+
+    # The weighted mean of the dwellings, added over the months, is the annual
+    # heating and cooling of the tract of section B.
+    means = eum.tract_monthly_means(monthly)
+    columns = [c for c in means.columns if c not in ("GEOID", "month")]
+    by_use = {
+        use: [c for c in columns if f"_{use}" in c] for use in ("heating", "cooling")
+    }
+    energy = er.build_tract_type_energy(
+        weights, donors, dwellings, degree_days, degree_days, heating, cooling
+    )
+    w = energy["dwellings"]
+    totals = (
+        pd.DataFrame(
+            {
+                "GEOID": energy["GEOID"],
+                "dwellings": w,
+                "heating_kwh": energy["heating_kwh"] * w,
+                "cooling_kwh": energy["cooling_kwh"] * w,
+            }
+        )
+        .groupby("GEOID")
+        .sum()
+    )
+    annual = totals[["heating_kwh", "cooling_kwh"]].div(totals["dwellings"], axis=0)
+    year = means.groupby("GEOID")[columns].sum()
+    for use in ("heating", "cooling"):
+        mine = year[by_use[use]].sum(axis=1)
+        rel = (mine - annual[f"{use}_kwh"]).abs() / annual[f"{use}_kwh"].where(
+            annual[f"{use}_kwh"] > 0
+        )
+        logging.info(
+            "%s: largest relative gap between the monthly energy and section B %.2e",
+            use,
+            rel.max(),
+        )
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     fitted_lines = section_a_sensitivity()
     section_b_tract_energy(fitted_lines)
     if config.BUILD_HOURLY_PROFILES:
         section_c_hourly_profiles(fitted_lines)
+    if config.BUILD_END_USE_MONTHLY:
+        section_d_end_use_monthly(fitted_lines)

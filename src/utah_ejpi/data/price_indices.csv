@@ -1,0 +1,12 @@
+year,cpi_u,ppi_hvac,source,evidence_url
+2016,240.007,181.7,U.S. Bureau of Labor Statistics annual average,https://api.bls.gov/publicAPI/v2/timeseries/data/
+2017,245.120,185.2,U.S. Bureau of Labor Statistics annual average,https://api.bls.gov/publicAPI/v2/timeseries/data/
+2018,251.107,194.0,U.S. Bureau of Labor Statistics annual average,https://api.bls.gov/publicAPI/v2/timeseries/data/
+2019,255.657,203.0,U.S. Bureau of Labor Statistics annual average,https://api.bls.gov/publicAPI/v2/timeseries/data/
+2020,258.811,207.1,U.S. Bureau of Labor Statistics annual average,https://api.bls.gov/publicAPI/v2/timeseries/data/
+2021,270.970,224.075,U.S. Bureau of Labor Statistics annual average,https://api.bls.gov/publicAPI/v2/timeseries/data/
+2022,292.655,272.893,U.S. Bureau of Labor Statistics annual average,https://api.bls.gov/publicAPI/v2/timeseries/data/
+2023,304.702,290.854,U.S. Bureau of Labor Statistics annual average,https://api.bls.gov/publicAPI/v2/timeseries/data/
+2024,313.689,297.964,U.S. Bureau of Labor Statistics annual average,https://api.bls.gov/publicAPI/v2/timeseries/data/
+2025,321.943,307.632,U.S. Bureau of Labor Statistics annual average,https://api.bls.gov/publicAPI/v2/timeseries/data/
+2026,332.769,322.120,U.S. Bureau of Labor Statistics mean of January to October,https://api.bls.gov/publicAPI/v2/timeseries/data/

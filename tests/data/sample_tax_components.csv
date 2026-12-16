@@ -1,0 +1,5 @@
+jurisdiction_id,energy_type,component_id,kind,valid_from,valid_to,customer_class,months,tier_from,tier_to,value,unit,base,order,source,evidence_url
+city_a,electricity,state_sales_tax,percent,2025-01-01,,all,all,,,0.02,fraction,subtotal,1,Invented sample rate for tests,
+city_a,electricity,municipal_energy_tax,percent,2025-01-01,,all,all,,,0.06,fraction,subtotal,2,Invented sample rate for tests,
+city_a,natural_gas,state_sales_tax,percent,2025-01-01,,all,all,,,0.02,fraction,subtotal,1,Invented sample rate for tests,
+city_a,natural_gas,municipal_energy_tax,percent,2025-01-01,,all,all,,,0.06,fraction,subtotal,2,Invented sample rate for tests,

@@ -203,3 +203,76 @@ def test_acs_counts_are_built_from_the_long_table_and_checked():
     broken.loc[broken.index[0], "estimate"] = float("nan")
     with pytest.raises(ValueError, match="missing"):
         hs.acs_type_counts(broken.reset_index(drop=True), "49")
+
+
+def test_type_weights_from_dwelling_weights_sums_types_and_shares_donors():
+    d = pd.DataFrame(
+        {
+            "building_id": [1, 2, 3],
+            "tenure": "Owner",
+            "vintage": ["1980 to 1999", "1980 to 1999", "2000 to 2019"],
+            "building_type": "1",
+        }
+    )
+    w = pd.DataFrame(
+        {
+            "GEOID": T1,
+            "building_id": [1, 2, 3, 3],
+            "copy_2020": [False, False, False, True],
+            "weight": [30.0, 10.0, 20.0, 5.0],
+            "tier": [1, 2, 4, 4],
+        }
+    )
+    counts = pd.DataFrame(
+        {
+            "GEOID": T1,
+            "tenure": "Owner",
+            "vintage": ["1980 to 1999", "2000 to 2019", "2020 or later"],
+            "building_type": "1",
+            "estimate": [40.0, 20.0, 5.0],
+            "moe": [4.0, 3.0, 2.0],
+        }
+    )
+    weights, donors = hs.type_weights_from_dwelling_weights(w, d, counts)
+    validate_table(weights, "tract_type_weights")
+    validate_table(donors, "tract_type_donors")
+    by_vintage = weights.set_index("vintage")
+    assert by_vintage.loc["1980 to 1999", "weight"] == 40.0
+    assert by_vintage.loc["1980 to 1999", "source_level"] == "puma"
+    assert by_vintage.loc["2000 to 2019", "source_level"] == "state"
+    assert bool(by_vintage.loc["2020 or later", "built_2020_or_later"])
+    assert by_vintage.loc["1980 to 1999", "moe"] == 4.0
+    shares = donors[donors["vintage"] == "1980 to 1999"].set_index("building_id")
+    assert shares["donor_weight"].tolist() == [0.75, 0.25]
+
+
+def test_type_weights_from_dwelling_weights_rejects_unknown_dwellings():
+    d = pd.DataFrame(
+        {
+            "building_id": [1],
+            "tenure": "Owner",
+            "vintage": "1980 to 1999",
+            "building_type": "1",
+        }
+    )
+    w = pd.DataFrame(
+        {
+            "GEOID": T1,
+            "building_id": [9],
+            "copy_2020": [False],
+            "weight": [1.0],
+            "tier": [1],
+        }
+    )
+    counts = pd.DataFrame(
+        {
+            "GEOID": T1,
+            "tenure": "Owner",
+            "vintage": "1980 to 1999",
+            "building_type": "1",
+            "estimate": [1.0],
+            "moe": [0.0],
+        }
+    )
+    with pytest.raises(ValueError, match="not in the dwellings"):
+        hs.type_weights_from_dwelling_weights(w, d, counts)

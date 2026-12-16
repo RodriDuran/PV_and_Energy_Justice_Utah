@@ -20,6 +20,8 @@ __all__ = [
     "build_tract_master",
     "build_tract_puma_share",
     "read_block_housing",
+    "build_tract_crosswalk",
+    "move_counts_to_2020_tracts",
     "read_block_relationship",
     "read_resstock_tract_lookup",
     "resstock_gisjoin_to_geoid",
@@ -406,3 +408,166 @@ def build_tract_puma_share(
     out = out[keep].copy()
     out["share"] = out["occupied_units"] / total[keep]
     return out.sort_values(["GEOID", "resstock_puma"]).reset_index(drop=True)
+
+
+def build_tract_crosswalk(
+    block_housing: pd.DataFrame,
+    block_relationship: pd.DataFrame,
+    state_fips: str,
+) -> pd.DataFrame:
+    """Share of each 2010 tract's dwellings that lies in each 2020 tract.
+
+    A count published for a 2010 tract (households, dwellings by type, people) is
+    moved to the 2020 tracts in proportion to the occupied dwellings that each 2020
+    tract has inside the 2010 tract. The dwellings of the 2020 blocks are the ones
+    available, so they stand for the 2010 distribution too (an approximation that
+    is exact where the tract did not change).
+
+    Parameters
+    ----------
+    block_housing : pandas.DataFrame
+        Output of :func:`read_block_housing` (2020 occupied dwellings by block).
+    block_relationship : pandas.DataFrame
+        Output of :func:`read_block_relationship`.
+    state_fips : str
+        Two-digit state FIPS code; intersections with blocks of other states are
+        dropped.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per pair of a 2010 and a 2020 tract with ``GEOID_TRACT_10``,
+        ``GEOID_TRACT_20``, ``occupied_units`` (occupied dwellings of the 2020
+        blocks inside the pair) and ``share`` (``occupied_units`` over the total of
+        the 2010 tract; the shares of a 2010 tract add to one). 2010 tracts with no
+        occupied dwellings in 2020 are left out and logged, because their counts
+        cannot be allocated.
+
+    Raises
+    ------
+    ValueError
+        If a block with occupied dwellings is missing from the relationship file.
+
+    Notes
+    -----
+    As in :func:`build_tract_puma_share`, the dwellings of a 2020 block are spread
+    evenly over its land (areal interpolation) and blocks with no land are split
+    equally among their intersections.
+
+    Examples
+    --------
+    >>> housing = pd.DataFrame({"GEOID_BLOCK": ["490010001000001"], "H3_002N": [10]})
+    >>> rel = pd.DataFrame(
+    ...     {
+    ...         "STATE_2010": ["49", "49"],
+    ...         "COUNTY_2010": ["001", "001"],
+    ...         "TRACT_2010": ["000100", "000100"],
+    ...         "STATE_2020": ["49", "49"],
+    ...         "COUNTY_2020": ["001", "001"],
+    ...         "TRACT_2020": ["000100", "000100"],
+    ...         "BLK_2020": ["0001", "0001"],
+    ...         "AREALAND_INT": [30.0, 10.0],
+    ...     }
+    ... )
+    >>> build_tract_crosswalk(housing, rel, "49")[["occupied_units", "share"]].values[0]
+    array([10.,  1.])
+    """
+    rel = block_relationship[
+        (block_relationship["STATE_2020"] == state_fips)
+        & (block_relationship["STATE_2010"] == state_fips)
+    ].copy()
+    rel["GEOID_BLOCK"] = (
+        rel["STATE_2020"] + rel["COUNTY_2020"] + rel["TRACT_2020"] + rel["BLK_2020"]
+    )
+    rel["GEOID_TRACT_20"] = rel["GEOID_BLOCK"].str[:11]
+    rel["GEOID_TRACT_10"] = rel["STATE_2010"] + rel["COUNTY_2010"] + rel["TRACT_2010"]
+    housing = block_housing[["GEOID_BLOCK", "H3_002N"]]
+    missing = set(housing.loc[housing["H3_002N"] > 0, "GEOID_BLOCK"]) - set(
+        rel["GEOID_BLOCK"]
+    )
+    if missing:
+        raise ValueError(
+            f"{len(missing)} blocks with occupied dwellings are not in the "
+            f"relationship file, for example {sorted(missing)[:3]}"
+        )
+    land = rel.groupby("GEOID_BLOCK")["AREALAND_INT"].transform("sum")
+    n_parts = rel.groupby("GEOID_BLOCK")["AREALAND_INT"].transform("size")
+    rel["part"] = np.where(
+        land > 0, rel["AREALAND_INT"] / land.where(land > 0, 1.0), 1.0 / n_parts
+    )
+    parts = rel.merge(housing, on="GEOID_BLOCK", how="inner")
+    parts["occupied_units"] = parts["H3_002N"] * parts["part"]
+    out = parts.groupby(["GEOID_TRACT_10", "GEOID_TRACT_20"], as_index=False)[
+        "occupied_units"
+    ].sum()
+    total = out.groupby("GEOID_TRACT_10")["occupied_units"].transform("sum")
+    empty = out.loc[total <= 0, "GEOID_TRACT_10"].unique()
+    if len(empty):
+        logger.info(
+            "%d 2010 tracts without occupied dwellings left out: %s",
+            len(empty),
+            ", ".join(sorted(empty)),
+        )
+    keep = (total > 0) & (out["occupied_units"] > 0)
+    out = out[keep].copy()
+    out["share"] = out["occupied_units"] / total[keep]
+    return out.sort_values(["GEOID_TRACT_10", "GEOID_TRACT_20"]).reset_index(drop=True)
+
+
+def move_counts_to_2020_tracts(
+    table: pd.DataFrame, crosswalk: pd.DataFrame
+) -> pd.DataFrame:
+    """Move counts published for 2010 tracts to the 2020 tracts.
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        Long table of a 5-year survey of the 2010 geography with ``GEOID``,
+        ``variable``, ``estimate`` and ``moe``. Only counts can be moved:
+        medians, rates and averages must be rebuilt from counts.
+    crosswalk : pandas.DataFrame
+        Output of :func:`build_tract_crosswalk`.
+
+    Returns
+    -------
+    pandas.DataFrame
+        The same columns for the 2020 tracts. The estimate of a 2020 tract is the
+        sum over its 2010 tracts of the share times the estimate. The margin of
+        error is the square root of the sum of the squared shares times the
+        squared margins, which treats the 2010 tracts as independent and leaves
+        out the error of the allocation itself. 2010 tracts with no allocation are
+        left out, so the total of the output can be lower than that of the input.
+
+    Examples
+    --------
+    >>> table = pd.DataFrame(
+    ...     {
+    ...         "GEOID": ["a", "a"],
+    ...         "variable": ["B1_001", "B1_001"],
+    ...         "estimate": [100.0, 100.0],
+    ...         "moe": [10.0, 10.0],
+    ...     }
+    ... ).iloc[:1]
+    >>> cross = pd.DataFrame(
+    ...     {"GEOID_TRACT_10": ["a", "a"], "GEOID_TRACT_20": ["x", "y"],
+    ...      "share": [0.75, 0.25]}
+    ... )
+    >>> move_counts_to_2020_tracts(table, cross)[["GEOID", "estimate"]].values.tolist()
+    [['x', 75.0], ['y', 25.0]]
+    """
+    merged = table.merge(
+        crosswalk[["GEOID_TRACT_10", "GEOID_TRACT_20", "share"]],
+        left_on="GEOID",
+        right_on="GEOID_TRACT_10",
+        how="inner",
+    )
+    merged["estimate"] = pd.to_numeric(merged["estimate"], errors="coerce")
+    merged["moe"] = pd.to_numeric(merged["moe"], errors="coerce")
+    merged["weighted"] = merged["estimate"] * merged["share"]
+    merged["weighted_moe_sq"] = (merged["moe"] * merged["share"]) ** 2
+    out = merged.groupby(["GEOID_TRACT_20", "variable"], as_index=False).agg(
+        estimate=("weighted", lambda x: x.sum(min_count=1)),
+        moe_sq=("weighted_moe_sq", lambda x: x.sum(min_count=1)),
+    )
+    out["moe"] = np.sqrt(out.pop("moe_sq"))
+    return out.rename(columns={"GEOID_TRACT_20": "GEOID"}).reset_index(drop=True)

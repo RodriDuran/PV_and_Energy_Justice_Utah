@@ -25,26 +25,48 @@ import requests
 
 __all__ = [
     "ACS_YEAR",
+    "acs_summary_to_long",
     "acs_to_long",
     "download_ac_prevalence",
     "download_acs",
+    "download_acs_summary_file",
+    "download_acs_table_based",
+    "download_block_assignment",
+    "download_block_geometry",
     "download_block_relationship",
     "download_decennial",
     "download_decennial_blocks",
     "download_eia930",
     "download_eia_monthly",
+    "download_eia861_sales",
     "download_eia_state_totals",
     "download_file",
+    "download_gazetteer_places",
     "download_geography",
     "download_lead",
     "download_prism",
+    "download_pums",
     "download_recs",
     "download_resstock",
     "download_resstock_timeseries",
+    "download_tracking_the_sun",
+    "download_usda_eligibility",
 ]
 
 ACS_YEAR = 2024
 USER_AGENT = "utah-ejpi (research; python-requests)"
+
+TRACKING_THE_SUN_URL = (
+    "https://drive.usercontent.google.com/download"
+    "?id=1oveEmHwabXYmASZ1_4UK16jIXJ4WyyLY&export=download&confirm=t"
+)
+TRACKING_THE_SUN_FILE = "LBNL_distributed_solar_dataset_public.zip"
+
+USDA_ELIGIBILITY_FILE = "rdsfh_mfh_shapefile_01-24-2024.zip"
+USDA_ELIGIBILITY_URL = (
+    "https://inventory.data.gov/dataset/6a0a8e5a-cd69-4d7f-b5d9-881d6bea0e5a/"
+    f"resource/b711e2fe-4082-4945-b396-45f1665120a3/download/{USDA_ELIGIBILITY_FILE}"
+)
 
 STATE_LIST = "https://www2.census.gov/geo/docs/reference/state.txt"
 TIGER_TRACT = (
@@ -60,7 +82,24 @@ RELATIONSHIP_2010_2020 = (
 REL2020 = "https://www2.census.gov/geo/docs/maps-data/data/rel2020"
 AIANNH_TRACT = f"{REL2020}/aiannh/tab20_aiannh20_tract20_natl.txt"
 BLOCK_RELATIONSHIP = f"{REL2020}/t10t20/TAB2010_TAB2020_ST{{fips}}.zip"
+BLOCK_ASSIGNMENT = (
+    "https://www2.census.gov/geo/docs/maps-data/data/baf2020/"
+    "BlockAssign_ST{fips}_{usps}.zip"
+)
+TIGER_BLOCKS = "https://www2.census.gov/geo/tiger/TIGER2020/TABBLOCK20/tl_2020_{fips}_tabblock20.zip"
+GAZETTEER_PLACES = (
+    "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2020_Gazetteer/"
+    "2020_gaz_place_{fips}.txt"
+)
 TRACT_PUMA_2020 = f"{REL2020}/2020_Census_Tract_to_2020_PUMA.txt"
+ACS_SUMMARY_FILE = (
+    "https://www2.census.gov/programs-surveys/acs/summary_file/{year}/data/"
+    "5_year_by_state/{name}_Tracts_Block_Groups_Only.zip"
+)
+ACS_SUMMARY_LOOKUP = (
+    "https://www2.census.gov/programs-surveys/acs/summary_file/{year}/"
+    "documentation/user_tools/ACS_5yr_Seq_Table_Number_Lookup.csv"
+)
 ACS_API = "https://api.census.gov/data/{year}/acs/acs5"
 DECENNIAL_API = "https://api.census.gov/data/2020/dec/dhc"
 
@@ -88,6 +127,8 @@ RECS_FILES = {
         f"{RECS_BASE}/xls/RECS%202020%20Codebook%20for%20Public%20File%20-%20v7.xlsx"
     ),
 }
+
+PUMS_BASE = "https://www2.census.gov/programs-surveys/acs"
 
 PRISM_DAILY = "https://services.nacse.org/prism/data/get/us/{res}/{element}/{date}"
 
@@ -416,6 +457,282 @@ def download_acs(
     return paths
 
 
+def acs_summary_to_long(
+    folder: str | os.PathLike,
+    lookup: pd.DataFrame,
+    table: str,
+    state: str,
+    year: int,
+) -> list[tuple[str, str, str, str, str]]:
+    """Read one table of the 5-year summary file of a state, by census tract.
+
+    Parameters
+    ----------
+    folder : path-like
+        Folder with the unzipped summary file of the state: the sequence files
+        ``e<year>5<st><sequence>000.txt`` (estimates) and
+        ``m<year>5<st><sequence>000.txt`` (margins of error) and the geography
+        file ``g<year>5<st>.csv``.
+    lookup : pandas.DataFrame
+        Sequence and table number lookup of the survey, read as text.
+    table : str
+        Table identifier, for example ``"B19001"``.
+    state : str
+        State as USPS code.
+    year : int
+        Last year of the 5-year period.
+
+    Returns
+    -------
+    list of tuple
+        As :func:`acs_to_long`: ``(GEOID, NAME, variable, estimate, moe)`` with an
+        11-character tract ``GEOID`` of the geography of that survey (tracts of
+        2010 for the surveys up to 2019).
+
+    Raises
+    ------
+    ValueError
+        If the table is not in the lookup or its cells do not match the lookup.
+    FileNotFoundError
+        If a file of the summary file is missing.
+
+    Examples
+    --------
+    >>> acs_summary_to_long("summary", lookup, "B19001", "UT", 2018)  # doctest: +SKIP
+    """
+    folder = Path(folder)
+    st = state.lower()
+    rows = lookup[lookup["Table ID"] == table]
+    head = rows[rows["Start Position"].notna()]
+    if head.empty:
+        raise ValueError(f"Table {table} is not in the lookup")
+    sequence = head["Sequence Number"].iloc[0]
+    start = int(head["Start Position"].iloc[0])
+    cells = int(str(head["Total Cells in Table"].iloc[0]).split()[0])
+    lines = rows["Line Number"].dropna()
+    lines = lines[lines.str.fullmatch(r"\d+")].astype(int)
+    if sorted(lines) != list(range(1, cells + 1)):
+        raise ValueError(f"The lookup of table {table} does not list {cells} cells")
+    geography = pd.read_csv(
+        folder / f"g{year}5{st}.csv",
+        header=None,
+        dtype=str,
+        encoding="latin-1",
+        usecols=[2, 4, 48, 49],
+    )
+    tracts = geography[geography[2] == "140"]
+    key = tracts[4].tolist()
+    geoid = tracts[48].str[-11:].tolist()
+    name = tracts[49].tolist()
+    values = {}
+    for kind in ("e", "m"):
+        path = folder / f"{kind}{year}5{st}{sequence}000.txt"
+        data = pd.read_csv(path, header=None, dtype=str, encoding="latin-1")
+        data = data.set_index(5)
+        first = start - 2
+        if data.shape[1] < first + cells:
+            raise ValueError(f"{path.name} has fewer columns than table {table} needs")
+        values[kind] = data.iloc[:, first : first + cells].reindex(key)
+    out = []
+    for i, (g, n) in enumerate(zip(geoid, name, strict=True)):
+        for c in range(cells):
+            out.append(
+                (
+                    g,
+                    n,
+                    f"{table}_{c + 1:03d}",
+                    _acs_clean(values["e"].iloc[i, c]),
+                    _acs_clean(values["m"].iloc[i, c]),
+                )
+            )
+    return out
+
+
+def download_acs_table_based(
+    dest: str | os.PathLike,
+    tables: Sequence[str],
+    state: str,
+    year: int,
+    overwrite: bool = False,
+) -> list[Path]:
+    """Download 5-year tables by census tract from the table-based summary file.
+
+    From the survey of 2023 the Census Bureau serves the summary file as one national
+    file per table (about 240 MB each, every geography) that needs no API key. The
+    file is read as a stream and only the tracts of the state are kept, in the same
+    long format as :func:`download_acs` (``GEOID``, ``NAME``, ``variable``,
+    ``estimate``, ``moe``).
+
+    Parameters
+    ----------
+    dest : path-like
+        Directory for the CSV files.
+    tables : sequence of str
+        Table identifiers, for example ``"B17024"``.
+    state : str
+        State as USPS code or FIPS code.
+    year : int
+        Last year of the 5-year period.
+    overwrite : bool
+        Download again even if the files exist.
+
+    Returns
+    -------
+    list of pathlib.Path
+        Local CSV paths, named ``<table>_tract_<st>.csv`` (``st`` the lowercase USPS
+        code of the state).
+
+    Raises
+    ------
+    RuntimeError
+        If a download fails or the file has no tract of the state.
+
+    Examples
+    --------
+    >>> download_acs_table_based("data/raw/acs/acs5_2024", ["B17024"], "UT", 2024)
+    ...     # doctest: +SKIP
+    """
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    fips = _fips(state)
+    if state.isdigit():
+        code = {v: k for k, v in _state_table().items()}[fips].lower()
+    else:
+        code = state.lower()
+    prefix = f"1400000US{fips}"
+    out = []
+    for table in tables:
+        path = dest / f"{table}_tract_{code}.csv"
+        out.append(path)
+        if path.exists() and not overwrite:
+            continue
+        url = (
+            "https://www2.census.gov/programs-surveys/acs/summary_file/"
+            f"{year}/table-based-SF/data/5YRData/acsdt5y{year}-{table.lower()}.dat"
+        )
+        rows: list[tuple[str, str, str, str]] = []
+        try:
+            with requests.get(
+                url, stream=True, timeout=300, headers={"User-Agent": USER_AGENT}
+            ) as resp:
+                resp.raise_for_status()
+                resp.encoding = "utf-8"
+                lines = resp.iter_lines(decode_unicode=True)
+                header = next(lines).split("|")
+                for line in lines:
+                    if not line.startswith(prefix):
+                        continue
+                    cells = line.split("|")
+                    geoid = cells[0][len("1400000US") :]
+                    for k in range(1, len(header) - 1, 2):
+                        name = header[k]
+                        if not name.startswith(table + "_E"):
+                            continue
+                        rows.append(
+                            (
+                                geoid,
+                                f"{table}_{name[len(table) + 2 :]}",
+                                _acs_clean(cells[k]),
+                                _acs_clean(cells[k + 1]),
+                            )
+                        )
+        except requests.RequestException as err:
+            raise RuntimeError(f"Could not download {url}: {err}") from err
+        if not rows:
+            raise RuntimeError(f"No tract of state {fips} in {url}.")
+        frame = pd.DataFrame(rows, columns=["GEOID", "variable", "estimate", "moe"])
+        frame.insert(1, "NAME", "")
+        frame.to_csv(path, index=False)
+    return out
+
+
+def download_acs_summary_file(
+    dest: str | os.PathLike,
+    tables: Sequence[str],
+    state: str,
+    year: int,
+    overwrite: bool = False,
+) -> list[Path]:
+    """Download 5-year tables by census tract from the survey summary file.
+
+    The Census Bureau serves the summary file of every state as a bulk download that
+    needs no API key; the tables are written in the same long format as
+    :func:`download_acs` (``GEOID``, ``NAME``, ``variable``, ``estimate``,
+    ``moe``), with the tracts of the geography of that survey.
+
+    Parameters
+    ----------
+    dest : path-like
+        Directory for the CSV files; the bulk files are kept in
+        ``dest/summary_file``.
+    tables : sequence of str
+        Table identifiers, for example ``"B19001"``.
+    state : str
+        State as USPS code.
+    year : int
+        Last year of the 5-year period.
+    overwrite : bool
+        Download again even if the files exist.
+
+    Returns
+    -------
+    list of pathlib.Path
+        Local CSV paths, named ``<table>_tract_<st>.csv``.
+
+    Raises
+    ------
+    RuntimeError
+        If a download fails (the source may be unavailable or have moved).
+    ValueError
+        If a table is not in the survey of that year.
+
+    Examples
+    --------
+    >>> download_acs_summary_file("data/raw/acs/acs5_2018", ["B19001"], "UT", 2018)
+    ...     # doctest: +SKIP
+    """
+    dest = Path(dest)
+    bulk = dest / "summary_file"
+    resp = requests.get(STATE_LIST, timeout=60, headers={"User-Agent": USER_AGENT})
+    resp.raise_for_status()
+    names = {
+        r[1]: r[2]
+        for r in csv.reader(io.StringIO(resp.text), delimiter="|")
+        if len(r) >= 3
+    }
+    try:
+        name = names[state.upper()].replace(" ", "_")
+    except KeyError as err:
+        raise ValueError(f"Unknown state {state!r}.") from err
+    archive = download_file(
+        ACS_SUMMARY_FILE.format(year=year, name=name),
+        bulk / f"{name}_Tracts_Block_Groups_Only.zip",
+        overwrite,
+    )
+    lookup_path = download_file(
+        ACS_SUMMARY_LOOKUP.format(year=year),
+        bulk / "ACS_5yr_Seq_Table_Number_Lookup.csv",
+        overwrite,
+    )
+    folder = bulk / "unzipped"
+    if overwrite or not folder.exists():
+        with zipfile.ZipFile(archive) as zf:
+            zf.extractall(folder)
+    lookup = pd.read_csv(lookup_path, dtype=str)
+    paths = []
+    for table in tables:
+        path = dest / f"{table}_tract_{state.lower()}.csv"
+        paths.append(path)
+        if path.exists() and not overwrite:
+            continue
+        buf = io.StringIO()
+        writer = csv.writer(buf, quoting=csv.QUOTE_NONNUMERIC)
+        writer.writerow(["GEOID", "NAME", "variable", "estimate", "moe"])
+        writer.writerows(acs_summary_to_long(folder, lookup, table, state, year))
+        path.write_text(buf.getvalue(), encoding="utf-8")
+    return paths
+
+
 def download_decennial(
     dest: str | os.PathLike,
     states: Sequence[str],
@@ -666,6 +983,155 @@ def download_block_relationship(
     return out
 
 
+def download_block_assignment(
+    dest: str | os.PathLike,
+    states: Sequence[str],
+    overwrite: bool = False,
+) -> list[Path]:
+    """Download the 2020 block assignment files (block to place and others).
+
+    Each state file lists, for every 2020 census block, the county, the
+    incorporated place or census designated place, the county subdivision and
+    other areas it belongs to. It is the official way to know the city of a
+    block.
+
+    Parameters
+    ----------
+    dest : path-like
+        Directory for the downloads; the files are stored in the subdirectory
+        ``block_assignment_2020``.
+    states : sequence of str
+        States to request, as USPS code or FIPS code.
+    overwrite : bool
+        Download again even if the files exist.
+
+    Returns
+    -------
+    list of pathlib.Path
+        Paths of the extracted text files (pipe separated).
+
+    Examples
+    --------
+    >>> download_block_assignment("data/raw/geography", ["49"])  # doctest: +SKIP
+
+    References
+    ----------
+    U.S. Census Bureau, 2020 Census block assignment files,
+    https://www.census.gov/geographies/reference-files/2020/geo/block-assignment-files.html.
+    """
+    states_by_fips = {v: k for k, v in _state_table().items()}
+    folder = Path(dest) / "block_assignment_2020"
+    out = []
+    for st in states:
+        fips = _fips(st)
+        usps = states_by_fips[fips]
+        archive = download_file(
+            BLOCK_ASSIGNMENT.format(fips=fips, usps=usps),
+            folder / f"BlockAssign_ST{fips}_{usps}.zip",
+            overwrite,
+        )
+        with zipfile.ZipFile(archive) as zf:
+            for name in zf.namelist():
+                target = folder / name
+                if overwrite or not target.exists():
+                    zf.extract(name, folder)
+                out.append(target)
+    return out
+
+
+def download_gazetteer_places(
+    dest: str | os.PathLike,
+    states: Sequence[str],
+    overwrite: bool = False,
+) -> list[Path]:
+    """Download the 2020 Census gazetteer of places (names and codes).
+
+    Parameters
+    ----------
+    dest : path-like
+        Directory for the downloads; the files are stored in the subdirectory
+        ``gazetteer_2020``.
+    states : sequence of str
+        States to request, as USPS code or FIPS code.
+    overwrite : bool
+        Download again even if the files exist.
+
+    Returns
+    -------
+    list of pathlib.Path
+        Paths of the tab separated files with the code (``GEOID``), name and
+        type of every incorporated place and census designated place.
+
+    Examples
+    --------
+    >>> download_gazetteer_places("data/raw/geography", ["49"])  # doctest: +SKIP
+
+    References
+    ----------
+    U.S. Census Bureau, 2020 Gazetteer files,
+    https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html.
+    """
+    folder = Path(dest) / "gazetteer_2020"
+    return [
+        download_file(
+            GAZETTEER_PLACES.format(fips=_fips(st)),
+            folder / f"2020_gaz_place_{_fips(st)}.txt",
+            overwrite,
+        )
+        for st in states
+    ]
+
+
+def download_block_geometry(
+    dest: str | os.PathLike,
+    states: Sequence[str],
+    overwrite: bool = False,
+) -> list[Path]:
+    """Download the 2020 census block boundaries (TIGER/Line shapefile).
+
+    Parameters
+    ----------
+    dest : path-like
+        Directory for the downloads; the files are stored in the subdirectory
+        ``tiger_2020_block``.
+    states : sequence of str
+        States to request, as USPS code or FIPS code.
+    overwrite : bool
+        Download again even if the files exist.
+
+    Returns
+    -------
+    list of pathlib.Path
+        Paths of the extracted shapefiles. Utah is a zip of about 170 MB.
+
+    Examples
+    --------
+    >>> download_block_geometry("data/raw/geography", ["49"])  # doctest: +SKIP
+
+    References
+    ----------
+    U.S. Census Bureau, TIGER/Line Shapefiles 2020, blocks,
+    https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html.
+    """
+    folder = Path(dest) / "tiger_2020_block"
+    out = []
+    for st in states:
+        fips = _fips(st)
+        archive = download_file(
+            TIGER_BLOCKS.format(fips=fips),
+            folder / f"tl_2020_{fips}_tabblock20.zip",
+            overwrite,
+        )
+        with zipfile.ZipFile(archive) as zf:
+            for name in zf.namelist():
+                target = folder / name
+                if overwrite or not target.exists():
+                    zf.extract(name, folder)
+                if name.endswith(".shp"):
+                    out.append(target)
+    return out
+
+
 def download_resstock(
     dest: str | os.PathLike,
     state: str,
@@ -827,6 +1293,82 @@ def download_recs(dest: str | os.PathLike, overwrite: bool = False) -> list[Path
     return _download_many(((u, dest / n) for n, u in RECS_FILES.items()), overwrite)
 
 
+def download_pums(
+    dest: str | os.PathLike,
+    state: str,
+    year: int = 2018,
+    period: str = "5-Year",
+    overwrite: bool = False,
+    record: str = "housing",
+) -> list[Path]:
+    """Download the American Community Survey public microdata of a state.
+
+    The Public Use Microdata Sample (PUMS) holds one record per household, with
+    its income, the cost of electricity, gas and other fuels, and the
+    characteristics of the dwelling, and one record per person, with the income by
+    source. One kind of record is downloaded per call.
+
+    Parameters
+    ----------
+    dest : path-like
+        Directory for the files; use one directory for each year and period.
+    state : str
+        USPS state code.
+    year : int
+        Last year of the file.
+    period : {"5-Year", "1-Year"}
+        Survey period: five years ending in ``year``, or ``year`` alone.
+    overwrite : bool
+        Download again even if the files exist.
+    record : {"housing", "person"}
+        Kind of record: households (``psam_h``) or persons (``psam_p``).
+
+    Returns
+    -------
+    list of pathlib.Path
+        Local paths: the zip, the extracted ``psam_<h or p><state FIPS>.csv`` and
+        the data dictionary.
+
+    Raises
+    ------
+    ValueError
+        If ``period`` is not ``"5-Year"`` or ``"1-Year"``, or ``record`` is not
+        ``"housing"`` or ``"person"``.
+    RuntimeError
+        If a file cannot be downloaded, or the zip lacks the file of the records.
+
+    Examples
+    --------
+    >>> download_pums("data/raw/pums_2018/5-Year", "UT")  # doctest: +SKIP
+    """
+    if period not in ("5-Year", "1-Year"):
+        raise ValueError("period must be '5-Year' or '1-Year'.")
+    if record not in ("housing", "person"):
+        raise ValueError("record must be 'housing' or 'person'.")
+    letter = "h" if record == "housing" else "p"
+    dest = Path(dest)
+    st = state.upper()
+    zip_name = f"csv_{letter}{st.lower()}.zip"
+    dictionary = (
+        f"PUMS_Data_Dictionary_{year - 4}-{year}.txt"
+        if period == "5-Year"
+        else f"PUMS_Data_Dictionary_{year}.txt"
+    )
+    items = [
+        (f"{PUMS_BASE}/data/pums/{year}/{period}/{zip_name}", dest / zip_name),
+        (f"{PUMS_BASE}/tech_docs/pums/data_dict/{dictionary}", dest / dictionary),
+    ]
+    paths = _download_many(items, overwrite)
+    member = f"psam_{letter}{_fips(st)}.csv"
+    target = dest / member
+    if overwrite or not target.exists():
+        with zipfile.ZipFile(paths[0]) as zf:
+            if member not in zf.namelist():
+                raise RuntimeError(f"{member} not found in {paths[0]}.")
+            target.write_bytes(zf.read(member))
+    return [*paths, target]
+
+
 def download_eia930(
     dest: str | os.PathLike, year: int = 2018, overwrite: bool = False
 ) -> list[Path]:
@@ -976,6 +1518,84 @@ def download_eia_monthly(
     return _download_many(items, overwrite)
 
 
+def download_eia861_sales(
+    dest: str | os.PathLike, years: Sequence[int], overwrite: bool = False
+) -> list[Path]:
+    """Download the annual sales and customers by utility (survey form EIA-861).
+
+    Each year is a zip with every table of the survey; only the file of sales to
+    ultimate customers (``Sales_Ult_Cust_<year>.xlsx``: revenue, sales and customers
+    by utility, state and sector) is kept, in ``dest/f861<year>/``. The files of the
+    last years are in the current folder of the source and the older ones in its
+    archive; both are tried.
+
+    Parameters
+    ----------
+    dest : path-like
+        Directory for the files.
+    years : sequence of int
+        Survey years.
+    overwrite : bool
+        Download again even if the file exists.
+
+    Returns
+    -------
+    list of pathlib.Path
+        Local paths of the sales files, one per year (about 5 MB downloaded per
+        year).
+
+    Raises
+    ------
+    RuntimeError
+        If a year cannot be downloaded from either folder, or its zip has no sales
+        file.
+
+    Examples
+    --------
+    >>> download_eia861_sales("data/raw/eia861_multi", [2019, 2020])  # doctest: +SKIP
+
+    References
+    ----------
+    eia_861_annual_survey.
+    """
+    dest = Path(dest)
+    out = []
+    for year in years:
+        folder = dest / f"f861{year}"
+        existing = (
+            sorted(folder.glob("Sales_Ult_Cust_*.xlsx")) if folder.exists() else []
+        )
+        if existing and not overwrite:
+            out.append(existing[0])
+            continue
+        zip_path = dest / f"f861{year}.zip"
+        last: Exception | None = None
+        for base in (
+            f"{EIA_STATE_BASE}/electricity/data/eia861/archive/zip",
+            f"{EIA_STATE_BASE}/electricity/data/eia861/zip",
+        ):
+            try:
+                download_file(f"{base}/f861{year}.zip", zip_path, overwrite)
+                break
+            except RuntimeError as err:
+                last = err
+        else:
+            raise RuntimeError(f"Could not download the survey of {year}: {last}")
+        with zipfile.ZipFile(zip_path) as archive:
+            names = [
+                n
+                for n in archive.namelist()
+                if Path(n).name.startswith("Sales_Ult_Cust_")
+            ]
+            if not names:
+                raise RuntimeError(f"The zip of {year} has no sales file.")
+            folder.mkdir(parents=True, exist_ok=True)
+            target = folder / Path(names[0]).name
+            target.write_bytes(archive.read(names[0]))
+        out.append(target)
+    return out
+
+
 def download_prism(
     dest: str | os.PathLike,
     year: int = 2018,
@@ -1107,3 +1727,93 @@ def download_ac_prevalence(
             if name.endswith(".csv") and "__MACOSX" not in name and not target.exists():
                 zf.extract(name, zpath.parent)
     return paths
+
+
+def download_tracking_the_sun(dest: str | os.PathLike, overwrite: bool = False) -> Path:
+    """Download the public project-level data of distributed solar (Berkeley Lab).
+
+    The file (about 250 MB, a zip with one csv) holds, for roughly 5.3 million
+    systems installed through 2025 in the United States, the installed price paid
+    before incentives, the size, the state and zip code, the customer segment, the
+    ownership and the installation date (data update of August 2026).
+
+    Parameters
+    ----------
+    dest : path-like
+        Directory for the file.
+    overwrite : bool
+        Download again even if the file exists.
+
+    Returns
+    -------
+    pathlib.Path
+        Local path of the zip.
+
+    Raises
+    ------
+    RuntimeError
+        If the file cannot be downloaded (the source may have moved to a new
+        edition).
+
+    Examples
+    --------
+    >>> download_tracking_the_sun("data/raw/tracking_the_sun")  # doctest: +SKIP
+
+    References
+    ----------
+    lbnl_tracking_the_sun_2026.
+    """
+    return download_file(
+        TRACKING_THE_SUN_URL,
+        Path(dest) / TRACKING_THE_SUN_FILE,
+        overwrite,
+        timeout=300,
+    )
+
+
+def download_usda_eligibility(dest: str | os.PathLike, overwrite: bool = False) -> Path:
+    """Download the map of eligibility of the USDA rural housing programs.
+
+    The file (about 11 MB, public domain) is a national shapefile of the areas that are
+    **not** eligible for the single family housing loans and grants of Rural
+    Development, among them the section 504 repair loans (urban areas; every place
+    outside the polygons is eligible). Edition of 24 January 2024.
+
+    Parameters
+    ----------
+    dest : path-like
+        Directory for the zip and the extracted shapefile.
+    overwrite : bool
+        Download and extract again even if the files exist.
+
+    Returns
+    -------
+    pathlib.Path
+        Local path of the shapefile (``RD_SFH_MFH_IELGv2.shp``).
+
+    Raises
+    ------
+    RuntimeError
+        If the file cannot be downloaded (the source may have moved to a new
+        edition).
+
+    Examples
+    --------
+    >>> download_usda_eligibility("data/raw/usda_eligibility")  # doctest: +SKIP
+
+    References
+    ----------
+    usda_rd_property_eligibility.
+    """
+    folder = Path(dest)
+    archive = download_file(
+        USDA_ELIGIBILITY_URL, folder / USDA_ELIGIBILITY_FILE, overwrite, timeout=180
+    )
+    shapefile = folder / "RD_SFH_MFH_IELGv2.shp"
+    if overwrite or not shapefile.exists():
+        with zipfile.ZipFile(archive) as zipped:
+            for member in zipped.namelist():
+                if member.endswith("/"):
+                    continue
+                (folder / Path(member).name).write_bytes(zipped.read(member))
+    return shapefile
